@@ -81,14 +81,13 @@
   function wrongList() { return ALL.filter(function (q) { return st(q) && !st(q).ok; }); }
 
   // Pick a small round: up to 2 old mistakes, then unseen questions easiest first, then repeats.
-  function pick(pool, n) {
-    var wrong = shuffle(pool.filter(function (q) { return st(q) && !st(q).ok; })).slice(0, 2);
+  // Solved questions are never mixed in. They only repeat when the whole pool is solved and `again` is set.
+  function left(pool) { return pool.filter(function (q) { return !st(q) || !st(q).ok; }).length; }
+  function pick(pool, n, again) {
     var fresh = pool.filter(function (q) { return !st(q); }).sort(function (a, b) { return a.l - b.l; });
+    var wrong = shuffle(pool.filter(function (q) { return st(q) && !st(q).ok; })).slice(0, fresh.length ? 2 : n);
     var list = wrong.concat(fresh).slice(0, n);
-    if (list.length < n) {
-      var done = shuffle(pool.filter(function (q) { return st(q) && st(q).ok && list.indexOf(q) < 0; }));
-      list = list.concat(done.slice(0, n - list.length));
-    }
+    if (!list.length && again) list = shuffle(pool).slice(0, n);
     return list.sort(function (a, b) { return a.l - b.l; });
   }
 
@@ -108,9 +107,11 @@
         h('div', { class: 'stat' }, h('b', {}, streak()), h('span', { class: 'mute small' }, 'day streak')),
         h('div', { class: 'stat' }, h('b', {}, solved + ' / ' + ALL.length), h('span', { class: 'mute small' }, 'solved'))),
       h('div', { class: 'card' },
-        h('h2', {}, tc ? 'Keep going' : 'Start with just ' + ROUND + ' questions'),
-        h('div', { class: 'mute small', style: 'margin-bottom:12px' }, 'About 3 minutes. Starts easy. Next up: ' + next.title),
-        h('button', { class: 'primary big', id: 'go', onclick: function () { startTopic(next); } }, 'Start ' + ROUND + ' questions'),
+        h('h2', {}, tc ? 'Keep going' : 'Start with a short round'),
+        h('div', { class: 'mute small', style: 'margin-bottom:12px' }, left(ALL)
+          ? 'Next up: ' + next.title + '. ' + left(ALL) + ' unsolved question' + (left(ALL) > 1 ? 's' : '') + ' left in total.'
+          : 'You have solved every question. Rounds from here are repeats until new topics are added.'),
+        h('button', { class: 'primary big', id: 'go', onclick: function () { startTopic(next); } }, left(ALL) ? 'Start next round' : 'Repeat round'),
         bar(tc / GOAL * 100, 'good')),
       wrong.length ? h('div', { class: 'card' },
         h('div', { class: 'row' },
@@ -125,7 +126,7 @@
               h('h2', {}, t.title),
               h('div', { class: 'mute small' }, t.sub),
               h('div', { class: 'mute small' }, d + ' / ' + n + ' solved' + (d === n ? ' (done)' : ''))),
-            h('button', { onclick: function () { startTopic(t); } }, d === n ? 'Practice again' : d ? 'Continue' : 'Start')),
+            h('button', { onclick: function () { startTopic(t); } }, d === n ? 'Repeat (all solved)' : d ? 'Continue' : 'Start')),
           bar(d / n * 100, d === n ? 'good' : ''));
       }).reduce(function (f, el) { f.appendChild(el); return f; }, document.createDocumentFragment())),
       h('div', { class: 'row' },
@@ -136,7 +137,7 @@
     var go = document.getElementById('go'); if (go) go.focus();
   }
 
-  function startTopic(t) { quiz(pick(t.questions, ROUND), t.title, function () { return pick(t.questions, ROUND); }); }
+  function startTopic(t) { quiz(pick(t.questions, ROUND, true), t.title, function () { return pick(t.questions, ROUND); }); }
 
   function explainBox(q, kind) {
     var title = kind === 'ok' ? 'Correct' : kind === 'skip' ? 'No problem. Here is how it works:' : 'Not quite. Here is the easy way to see it:';
@@ -222,6 +223,7 @@
           h('div', { class: 'mute' }, label),
           h('div', { class: 'score' }, right + ' / ' + n),
           h('div', {}, msg),
+          more && !nextList.length ? h('div', { style: 'margin-top:8px' }, h('b', {}, 'Nothing unsolved left here. Go Home for the next topic.')) : null,
           h('div', { class: 'mute small', style: 'margin-top:10px' }, 'Today: ' + tc + ' / ' + GOAL + (tc >= GOAL ? '. Daily goal done.' : '')),
           bar(tc / GOAL * 100, 'good')),
         nb,
