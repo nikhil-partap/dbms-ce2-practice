@@ -52,6 +52,8 @@ th,td{border:1px solid var(--line);padding:6px 12px;text-align:left;white-space:
 .score{font-size:44px;font-weight:700;margin:6px 0}
 .miss{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 .miss .mq{font-weight:600;white-space:pre-line}
+textarea,pre{width:100%;font:14px/1.5 ui-monospace,Consolas,monospace;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px}
+pre{overflow-x:auto;white-space:pre}
 </style>
 </head>
 <body>
@@ -77,6 +79,7 @@ window.TOPICS = [];
   'topics/16-functions.js',
   'topics/17-triggers.js',
   'topics/18-transactions.js',
+  'topics/19-coding.js',
   'app.js'
 ].forEach(function (s) { document.write('<script src="' + s + '?t=' + Date.now() + '"><\/script>'); });
 </script>

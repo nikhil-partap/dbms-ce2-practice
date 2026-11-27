@@ -165,6 +165,10 @@
         h('div', { class: 'row' },
           h('div', { class: 'grow' }, h('h2', {}, 'Fix my mistakes'), h('div', { class: 'mute small' }, wrong.length + ' question' + (wrong.length > 1 ? 's' : '') + ' to retry')),
           h('button', { onclick: function () { quiz(shuffle(wrong).slice(0, ROUND), 'Mistakes', function () { return shuffle(wrongList()).slice(0, ROUND); }); } }, 'Retry'))) : null,
+      window.SETUP_SQL ? h('div', { class: 'card' },
+        h('div', { class: 'row' },
+          h('div', { class: 'grow' }, h('h2', {}, 'Practice tables for MySQL'), h('div', { class: 'mute small' }, 'Coding questions use these tables. Run this once in MySQL so you can test your answers for real.')),
+          h('button', { onclick: function (e) { var b = e.target; navigator.clipboard.writeText(window.SETUP_SQL).then(function () { b.textContent = 'Copied'; }, function () { prompt('Copy this SQL:', window.SETUP_SQL); }); } }, 'Copy SQL'))) : null,
       h('h2', { style: 'margin-top:26px' }, 'CE2 syllabus (CHO Lectures 14 to 26)'),
       h('div', {}, TOPICS.map(function (t) {
         var d = doneCount(t), n = t.questions.length;
@@ -189,13 +193,13 @@
   function startTopic(t) { quiz(pick(t.questions, ROUND, true), t.title, function () { return pick(t.questions, ROUND); }); }
 
   function explainBox(q, kind) {
-    var title = kind === 'ok' ? 'Correct' : kind === 'skip' ? 'No problem. Here is how it works:' : 'Not quite. Here is the easy way to see it:';
+    var title = q.sol ? 'Model solution' : kind === 'ok' ? 'Correct' : kind === 'skip' ? 'No problem. Here is how it works:' : 'Not quite. Here is the easy way to see it:';
     var body = q.w.length > 1
       ? h('ol', {}, q.w.map(function (s) { return h('li', {}, s); }).reduce(function (f, el) { f.appendChild(el); return f; }, document.createDocumentFragment()))
       : h('p', {}, q.w[0]);
-    return h('div', { class: 'explain ' + (kind === 'ok' ? 'ok' : 'no') },
+    return h('div', { class: 'explain ' + (q.sol ? '' : kind === 'ok' ? 'ok' : 'no') },
       h('h3', {}, title),
-      kind !== 'ok' ? h('p', {}, h('b', {}, 'Answer: '), q.o[0]) : null,
+      q.sol ? h('pre', {}, q.sol) : kind !== 'ok' ? h('p', {}, h('b', {}, 'Answer: '), q.o[0]) : null,
       body,
       q.tip ? h('div', { class: 'tip' }, 'Remember: ' + q.tip) : null);
   }
@@ -212,13 +216,13 @@
     atHome = false;
     var i = 0, res = [];
     function render() {
-      var q = list[i], opts = shuffle(q.o), answered = false, btns = [];
+      var q = list[i], opts = shuffle(q.o || []), answered = false, btns = [];
       var dots = h('div', { class: 'dots' });
       list.forEach(function (_, k) { dots.appendChild(h('i', { class: k < i ? (res[k] ? 'ok' : 'no') : k === i ? 'now' : '' })); });
       var after = h('div', {});
       function answer(choice) {
         if (answered) return; answered = true;
-        var ok = choice === q.o[0];
+        var ok = q.sol ? choice === true : choice === q.o[0];
         btns.forEach(function (b) {
           b.disabled = true;
           if (b._v === q.o[0]) b.classList.add('right');
@@ -231,7 +235,7 @@
         var dk = dayKey(new Date()); S.days[dk] = (S.days[dk] || 0) + 1; save();
         var last = i === list.length - 1;
         var nb = h('button', { class: 'primary big', onclick: next }, last ? 'See results' : 'Next question');
-        after.appendChild(explainBox(q, ok ? 'ok' : choice == null ? 'skip' : 'no'));
+        if (!q.sol) after.appendChild(explainBox(q, ok ? 'ok' : choice == null ? 'skip' : 'no'));
         after.appendChild(nb); nb.focus();
         dots.children[i].className = ok ? 'ok' : 'no';
       }
@@ -242,20 +246,32 @@
         var b = h('button', { class: 'opt', onclick: function () { answer(o); } }, h('span', { class: 'k' }, k + 1), h('span', {}, o));
         b._v = o; btns.push(b); optWrap.appendChild(b);
       });
-      onKey = function (e) {
+      onKey = q.sol ? null : function (e) {
         if (!answered && e.key >= '1' && e.key <= String(opts.length)) answer(opts[+e.key - 1]);
       };
+      var codeUI = null;
+      if (q.sol) {   // write the code, reveal the model solution, then mark yourself
+        var marks = h('div', { class: 'row', style: 'margin-bottom:12px' },
+          h('button', { class: 'primary grow', onclick: function () { marks.remove(); answer(true); } }, 'I got it right'),
+          h('button', { class: 'grow', onclick: function () { marks.remove(); answer(false); } }, 'I missed something'));
+        var reveal = h('button', { class: 'primary big', onclick: function () {
+          reveal.remove(); after.appendChild(explainBox(q, 'ok'));
+          after.appendChild(h('div', { class: 'mute small', style: 'margin-bottom:8px' }, 'Compare with your code line by line, then mark yourself honestly.'));
+          after.appendChild(marks);
+        } }, 'Show solution');
+        codeUI = h('div', {}, h('textarea', { rows: 9, spellcheck: 'false', placeholder: 'Write your SQL here first (or in MySQL), then compare with the solution.' }), reveal);
+      }
       show(
         h('div', { class: 'row' },
           h('button', { class: 'link small', onclick: home }, 'Home'),
           h('div', { class: 'grow' }),
-          h('span', { class: 'chip' }, ['', 'Easy', 'Medium', 'Tricky'][q.l]),
+          h('span', { class: 'chip' }, q.sol ? 'Coding · 3 marks' : ['', 'Easy', 'Medium', 'Tricky'][q.l]),
           h('span', { class: 'mute small' }, (i + 1) + ' of ' + list.length)),
         dots,
         h('div', { class: 'mute small' }, 'CHO Lect ' + q.topic.lect + ' · ' + q.topic.title),
         h('div', { class: 'q' }, q.q),
         q.t ? tableEl(q.t) : null,
-        optWrap, skip, after);
+        q.sol ? codeUI : optWrap, q.sol ? null : skip, after);
     }
     function results() {
       onKey = null;
