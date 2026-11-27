@@ -1,6 +1,6 @@
 // In every question the FIRST option is the correct one (the app shuffles them).
 TOPICS.push({
-  id: 'anomalies', lect: 16,
+  id: 'anomalies', lect: 16, vid: 1,
   title: 'Redundancy and Anomalies',
   sub: 'Why we normalize: insertion, deletion and update anomalies',
   questions: [

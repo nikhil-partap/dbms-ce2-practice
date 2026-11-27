@@ -142,7 +142,12 @@
 
   function home() {
     onKey = null; atHome = true;
-    var next = TOPICS.filter(function (t) { return doneCount(t) < t.questions.length; })[0] || TOPICS[0];
+    // Two views of the same question sets: the CHO lecture order, or the order of the videos watched (topics with a `vid` number).
+    var tab = 'cho'; try { tab = localStorage.getItem('dbms-tab') || 'cho'; } catch (e) {}
+    var list = tab === 'vid' ? TOPICS.filter(function (t) { return t.vid; }).sort(function (a, b) { return a.vid - b.vid; }) : TOPICS;
+    var pool = [].concat.apply([], list.map(function (t) { return t.questions; }));
+    function setTab(v) { try { localStorage.setItem('dbms-tab', v); } catch (e) {} home(); }
+    var next = list.filter(function (t) { return doneCount(t) < t.questions.length; })[0] || list[0];
     var wrong = wrongList(), tc = todayCount();
     var solved = ALL.filter(function (q) { return st(q) && st(q).ok; }).length;
     show(
@@ -156,10 +161,10 @@
         h('div', { class: 'stat' }, h('b', {}, solved + ' / ' + ALL.length), h('span', { class: 'mute small' }, 'solved'))),
       h('div', { class: 'card' },
         h('h2', {}, tc ? 'Keep going' : 'Start with a short round'),
-        h('div', { class: 'mute small', style: 'margin-bottom:12px' }, left(ALL)
-          ? 'Next up: ' + next.title + '. ' + left(ALL) + ' unsolved question' + (left(ALL) > 1 ? 's' : '') + ' left in total.'
-          : 'You have solved every question. Rounds from here are repeats until new topics are added.'),
-        h('button', { class: 'primary big', id: 'go', onclick: function () { startTopic(next); } }, left(ALL) ? 'Start next round' : 'Repeat round'),
+        h('div', { class: 'mute small', style: 'margin-bottom:12px' }, left(pool)
+          ? 'Next up: ' + next.title + '. ' + left(pool) + ' unsolved question' + (left(pool) > 1 ? 's' : '') + ' left in this tab.'
+          : 'You have solved every question in this tab. Rounds from here are repeats until new topics are added.'),
+        h('button', { class: 'primary big', id: 'go', onclick: function () { startTopic(next); } }, left(pool) ? 'Start next round' : 'Repeat round'),
         bar(tc / GOAL * 100, 'good')),
       wrong.length ? h('div', { class: 'card' },
         h('div', { class: 'row' },
@@ -169,13 +174,18 @@
         h('div', { class: 'row' },
           h('div', { class: 'grow' }, h('h2', {}, 'Practice tables for MySQL'), h('div', { class: 'mute small' }, 'Coding questions use these tables. Run this once in MySQL so you can test your answers for real.')),
           h('button', { onclick: function (e) { var b = e.target; navigator.clipboard.writeText(window.SETUP_SQL).then(function () { b.textContent = 'Copied'; }, function () { prompt('Copy this SQL:', window.SETUP_SQL); }); } }, 'Copy SQL'))) : null,
-      h('h2', { style: 'margin-top:26px' }, 'CE2 syllabus (CHO Lectures 14 to 26)'),
-      h('div', {}, TOPICS.map(function (t) {
+      h('div', { class: 'row', style: 'margin-top:26px' },
+        h('button', { class: tab === 'cho' ? 'primary' : '', onclick: function () { setTab('cho'); } }, 'Full CE2 syllabus (CHO)'),
+        h('button', { class: tab === 'vid' ? 'primary' : '', onclick: function () { setTab('vid'); } }, 'My videos')),
+      h('div', { class: 'mute small', style: 'margin-top:8px' }, tab === 'vid'
+        ? 'Only the topics from the videos you have watched, in the order you watched them.'
+        : 'Every CE2 lecture (CHO Lectures 14 to 26), MCQ and coding.'),
+      h('div', {}, list.map(function (t) {
         var d = doneCount(t), n = t.questions.length;
         return h('div', { class: 'card' },
           h('div', { class: 'row' },
             h('div', { class: 'grow' },
-              h('span', { class: 'chip' }, 'CHO Lect ' + t.lect),
+              h('span', { class: 'chip' }, tab === 'vid' ? 'Video ' + t.vid : 'CHO Lect ' + t.lect),
               h('h2', { style: 'margin-top:6px' }, t.title),
               h('div', { class: 'mute small' }, t.sub),
               h('div', { class: 'mute small' }, d + ' / ' + n + ' solved' + (d === n ? ' (done)' : ''))),

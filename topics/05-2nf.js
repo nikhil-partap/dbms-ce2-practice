@@ -1,6 +1,6 @@
 // In every question the FIRST option is the correct one (the app shuffles them).
 TOPICS.push({
-  id: '2nf', lect: 16,
+  id: '2nf', lect: 16, vid: 5,
   title: 'Second Normal Form (2NF)',
   sub: 'Partial dependency, full functional dependency, decomposing to 2NF',
   questions: [
