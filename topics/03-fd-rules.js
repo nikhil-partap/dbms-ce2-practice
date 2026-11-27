@@ -1,6 +1,6 @@
 // In every question the FIRST option is the correct one (the app shuffles them).
 TOPICS.push({
-  id: 'fd',
+  id: 'fd', lect: 15,
   title: 'Functional Dependency and Inference Rules',
   sub: 'X → Y, determinant and dependent, Armstrong\'s axioms',
   questions: [

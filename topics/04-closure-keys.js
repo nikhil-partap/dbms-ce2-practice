@@ -1,6 +1,6 @@
 // In every question the FIRST option is the correct one (the app shuffles them).
 TOPICS.push({
-  id: 'closure',
+  id: 'closure', lect: 15,
   title: 'Attribute Closure and Candidate Keys',
   sub: 'Finding X+, super keys, candidate keys, prime attributes',
   questions: [

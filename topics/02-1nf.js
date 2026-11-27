@@ -1,6 +1,6 @@
 // In every question the FIRST option is the correct one (the app shuffles them).
 TOPICS.push({
-  id: '1nf',
+  id: '1nf', lect: 16,
   title: 'First Normal Form (1NF)',
   sub: 'Atomic values, multi-valued attributes, converting to 1NF',
   questions: [

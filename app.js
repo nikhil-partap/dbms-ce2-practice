@@ -74,6 +74,9 @@
   }
   function show() { app.innerHTML = ''; for (var i = 0; i < arguments.length; i++) if (arguments[i]) app.appendChild(arguments[i]); window.scrollTo(0, 0); }
 
+  // Topics follow the course handout (CHO) lecture order.
+  TOPICS.forEach(function (t, i) { t._i = i; });
+  TOPICS.sort(function (a, b) { return a.lect - b.lect || a._i - b._i; });
   TOPICS.forEach(function (t) { t.questions.forEach(function (q, i) { q.id = t.id + '-' + i; q.topic = t; }); });
   var ALL = [].concat.apply([], TOPICS.map(function (t) { return t.questions; }));
   function st(q) { return S.q[q.id]; }
@@ -117,13 +120,14 @@
         h('div', { class: 'row' },
           h('div', { class: 'grow' }, h('h2', {}, 'Fix my mistakes'), h('div', { class: 'mute small' }, wrong.length + ' question' + (wrong.length > 1 ? 's' : '') + ' to retry')),
           h('button', { onclick: function () { quiz(shuffle(wrong).slice(0, ROUND), 'Mistakes', function () { return shuffle(wrongList()).slice(0, ROUND); }); } }, 'Retry'))) : null,
-      h('h2', { style: 'margin-top:26px' }, 'Topics'),
+      h('h2', { style: 'margin-top:26px' }, 'CE2 syllabus (CHO Lectures 14 to 26)'),
       h('div', {}, TOPICS.map(function (t) {
         var d = doneCount(t), n = t.questions.length;
         return h('div', { class: 'card' },
           h('div', { class: 'row' },
             h('div', { class: 'grow' },
-              h('h2', {}, t.title),
+              h('span', { class: 'chip' }, 'CHO Lect ' + t.lect),
+              h('h2', { style: 'margin-top:6px' }, t.title),
               h('div', { class: 'mute small' }, t.sub),
               h('div', { class: 'mute small' }, d + ' / ' + n + ' solved' + (d === n ? ' (done)' : ''))),
             h('button', { onclick: function () { startTopic(t); } }, d === n ? 'Repeat (all solved)' : d ? 'Continue' : 'Start')),
@@ -202,7 +206,7 @@
           h('span', { class: 'chip' }, ['', 'Easy', 'Medium', 'Tricky'][q.l]),
           h('span', { class: 'mute small' }, (i + 1) + ' of ' + list.length)),
         dots,
-        h('div', { class: 'mute small' }, q.topic.title),
+        h('div', { class: 'mute small' }, 'CHO Lect ' + q.topic.lect + ' · ' + q.topic.title),
         h('div', { class: 'q' }, q.q),
         q.t ? tableEl(q.t) : null,
         optWrap, skip, after);
