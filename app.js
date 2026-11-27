@@ -16,11 +16,55 @@
   } catch (e) {}
   function read(u) { try { return JSON.parse(localStorage.getItem(BASE + '-' + u)) || { q: {}, days: {} }; } catch (e) { return { q: {}, days: {} }; } }
   function load() { return read(USER); }
-  function save() { try { localStorage.setItem(BASE + '-' + USER, JSON.stringify(S)); } catch (e) {} }
-  function setUser(u) { USER = u; try { localStorage.setItem('dbms-user', u); } catch (e) {} S = load(); home(); }
+  function saveLocal() { try { localStorage.setItem(BASE + '-' + USER, JSON.stringify(S)); } catch (e) {} }
+  function save() { saveLocal(); push(); }
+  function setUser(u) { USER = u; try { localStorage.setItem('dbms-user', u); } catch (e) {} S = load(); synced = false; home(); pull(); }
+
+  // Online sync (Supabase). Progress is always saved in this browser first, then copied to the server.
+  // SB_KEY is the project's public (publishable/anon) key; it is safe to ship in the page.
+  var SB_URL = 'https://ufrffnvybzvdxtlmhxbx.supabase.co', SB_KEY = 'sb_publishable_91wbGCc3cmXXRafDWPSLfA_Fsiz04ST';
+  var synced = false, syncMsg = SB_KEY ? 'Connecting...' : 'Saved on this device only', pushT = null, atHome = false;
+  function setMsg(m) { syncMsg = m; var el = document.getElementById('sync'); if (el) el.textContent = m; }
+  function sb(path, opt) {
+    opt = opt || {};
+    opt.headers = Object.assign({ apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, opt.headers || {});
+    return fetch(SB_URL + '/rest/v1/' + path, opt).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (t) { return t ? JSON.parse(t) : null; });
+  }
+  // Combine two copies of progress without losing anything: the copy with more attempts wins per question.
+  function merge(a, b) {
+    var out = { q: {}, days: {} }, k;
+    [a, b].forEach(function (s) {
+      if (!s) return;
+      for (k in (s.q || {})) { var x = s.q[k], y = out.q[k]; if (!y || x.n > y.n || (x.n === y.n && x.ok && !y.ok)) out.q[k] = x; }
+      for (k in (s.days || {})) out.days[k] = Math.max(out.days[k] || 0, s.days[k]);
+    });
+    return out;
+  }
+  function pull() {
+    if (!SB_KEY || !USER) return;
+    var u = USER; setMsg('Syncing...');
+    sb('dbms_progress?select=data&username=eq.' + encodeURIComponent(u)).then(function (rows) {
+      if (USER !== u) return;
+      if (rows && rows[0]) { S = merge(S, rows[0].data); saveLocal(); }
+      synced = true; push();
+      if (atHome) home();
+    }).catch(function () { setMsg('Offline. Saved on this device, will sync later.'); });
+  }
+  function push() {
+    if (!SB_KEY || !USER) return;
+    if (!synced) return pull();   // never upload before merging with what the server has
+    clearTimeout(pushT);
+    var u = USER, body = JSON.stringify({ username: u, data: S, updated_at: new Date().toISOString() });
+    pushT = setTimeout(function () {
+      sb('dbms_progress?on_conflict=username', { method: 'POST', body: body, keepalive: true, headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } })
+        .then(function () { if (USER === u) setMsg('Saved online'); })
+        .catch(function () { setMsg('Offline. Saved on this device, will sync later.'); });
+    }, 600);
+  }
 
   function chooseUser() {
-    onKey = null;
+    onKey = null; atHome = false;
     var wrap = h('div', {});
     USERS.forEach(function (u) {
       var d = read(u), n = 0, k;
@@ -40,12 +84,12 @@
     else prompt('Copy this backup code:', code);
   }
   function restore() {
-    var code = prompt('Paste the backup code for ' + USER + '. This replaces the current progress of ' + USER + '.');
+    var code = prompt('Paste the backup code for ' + USER + '. It is merged into the current progress of ' + USER + '; nothing is lost.');
     if (!code) return;
     try {
       var d = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
       if (!d || typeof d.q !== 'object' || typeof d.days !== 'object') throw 0;
-      S = d; save(); home();
+      S = merge(S, d); save(); home();
     } catch (e) { alert('That code is not valid. Nothing was changed.'); }
   }
   function dayKey(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -97,13 +141,14 @@
   function bar(pct, cls) { var b = h('div', { class: 'bar ' + (cls || '') }, h('i')); b.firstChild.style.width = Math.min(100, pct) + '%'; return b; }
 
   function home() {
-    onKey = null;
+    onKey = null; atHome = true;
     var next = TOPICS.filter(function (t) { return doneCount(t) < t.questions.length; })[0] || TOPICS[0];
     var wrong = wrongList(), tc = todayCount();
     var solved = ALL.filter(function (q) { return st(q) && st(q).ok; }).length;
     show(
       h('div', { class: 'row' }, h('h1', { class: 'grow' }, 'DBMS CE2 Practice'),
         h('button', { class: 'small', onclick: chooseUser }, USER + ' (switch)')),
+      h('div', { class: 'mute small', id: 'sync' }, syncMsg),
       h('div', { class: 'mute' }, 'Small rounds of ' + ROUND + '. One question at a time. Answers explained simply.'),
       h('div', { class: 'stats' },
         h('div', { class: 'stat' }, h('b', {}, tc + ' / ' + GOAL), h('span', { class: 'mute small' }, 'today')),
@@ -136,7 +181,7 @@
       h('div', { class: 'row' },
         h('button', { class: 'link small', onclick: backup }, 'Back up my progress'),
         h('button', { class: 'link small', onclick: restore }, 'Restore from backup'),
-        h('button', { class: 'link small', onclick: function () { if (confirm('Clear all progress for ' + USER + '?')) { S = { q: {}, days: {} }; save(); home(); } } }, 'Reset progress'))
+        h('button', { class: 'link small', onclick: function () { if (confirm('Clear all progress for ' + USER + '?')) { S = { q: {}, days: {} }; synced = true; save(); home(); } } }, 'Reset progress'))
     );
     var go = document.getElementById('go'); if (go) go.focus();
   }
@@ -164,6 +209,7 @@
 
   function quiz(list, label, more) {
     if (!list.length) return home();
+    atHome = false;
     var i = 0, res = [];
     function render() {
       var q = list[i], opts = shuffle(q.o), answered = false, btns = [];
@@ -239,5 +285,5 @@
   }
 
   document.addEventListener('keydown', function (e) { if (onKey) onKey(e); });
-  if (USER) { S = load(); home(); } else chooseUser();
+  if (USER) { S = load(); home(); pull(); } else chooseUser();
 })();
