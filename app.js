@@ -1,0 +1,237 @@
+// DBMS practice app. Topic files push into window.TOPICS.
+// Question shape: { l: level 1-3, q: text, o: [options, the FIRST one is correct], w: [explanation steps], tip, t: {h:[], r:[[]]} }
+(function () {
+  var BASE = 'dbms-practice-v1', USERS = ['Nikhil', 'Divya'], ROUND = 5, GOAL = 15;
+  var app = document.getElementById('app');
+  var USER = null, S = { q: {}, days: {} };
+  var onKey = null;
+
+  // Each user has their own saved progress in this browser.
+  try {
+    var old = localStorage.getItem(BASE);
+    if (old && !localStorage.getItem(BASE + '-Nikhil')) localStorage.setItem(BASE + '-Nikhil', old);
+    localStorage.removeItem(BASE);
+    USER = localStorage.getItem('dbms-user');
+    if (USERS.indexOf(USER) < 0) USER = null;
+  } catch (e) {}
+  function read(u) { try { return JSON.parse(localStorage.getItem(BASE + '-' + u)) || { q: {}, days: {} }; } catch (e) { return { q: {}, days: {} }; } }
+  function load() { return read(USER); }
+  function save() { try { localStorage.setItem(BASE + '-' + USER, JSON.stringify(S)); } catch (e) {} }
+  function setUser(u) { USER = u; try { localStorage.setItem('dbms-user', u); } catch (e) {} S = load(); home(); }
+
+  function chooseUser() {
+    onKey = null;
+    var wrap = h('div', {});
+    USERS.forEach(function (u) {
+      var d = read(u), n = 0, k;
+      for (k in d.q) if (d.q[k].ok) n++;
+      wrap.appendChild(h('button', { class: 'big', style: 'margin:8px 0;text-align:left', onclick: function () { setUser(u); } },
+        h('b', {}, u), h('span', { class: 'mute small' }, '  ' + n + ' solved')));
+    });
+    show(h('h1', {}, 'DBMS CE2 Practice'), h('div', { class: 'card' }, h('h2', {}, 'Who is practising?'), wrap,
+      h('div', { class: 'mute small', style: 'margin-top:8px' }, 'Progress is saved separately for each person in this browser.')));
+  }
+
+  // Backup code: lets you move progress to another browser or device.
+  function backup() {
+    var code = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+    var done = function () { alert('Backup code for ' + USER + ' copied. Paste it somewhere safe (notes, WhatsApp to yourself).'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, function () { prompt('Copy this backup code:', code); });
+    else prompt('Copy this backup code:', code);
+  }
+  function restore() {
+    var code = prompt('Paste the backup code for ' + USER + '. This replaces the current progress of ' + USER + '.');
+    if (!code) return;
+    try {
+      var d = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
+      if (!d || typeof d.q !== 'object' || typeof d.days !== 'object') throw 0;
+      S = d; save(); home();
+    } catch (e) { alert('That code is not valid. Nothing was changed.'); }
+  }
+  function dayKey(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function todayCount() { return S.days[dayKey(new Date())] || 0; }
+  function streak() {
+    var d = new Date(), n = 0;
+    if (!S.days[dayKey(d)]) d.setDate(d.getDate() - 1);
+    while (S.days[dayKey(d)]) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+  function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function h(tag, attrs) {
+    var el = document.createElement(tag), i, k;
+    attrs = attrs || {};
+    for (k in attrs) {
+      if (k === 'class') el.className = attrs[k];
+      else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] !== false && attrs[k] != null) el.setAttribute(k, attrs[k]);
+    }
+    for (i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null || c === false) continue;
+      el.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c)));
+    }
+    return el;
+  }
+  function show() { app.innerHTML = ''; for (var i = 0; i < arguments.length; i++) if (arguments[i]) app.appendChild(arguments[i]); window.scrollTo(0, 0); }
+
+  TOPICS.forEach(function (t) { t.questions.forEach(function (q, i) { q.id = t.id + '-' + i; q.topic = t; }); });
+  var ALL = [].concat.apply([], TOPICS.map(function (t) { return t.questions; }));
+  function st(q) { return S.q[q.id]; }
+  function doneCount(t) { return t.questions.filter(function (q) { return st(q) && st(q).ok; }).length; }
+  function wrongList() { return ALL.filter(function (q) { return st(q) && !st(q).ok; }); }
+
+  // Pick a small round: up to 2 old mistakes, then unseen questions easiest first, then repeats.
+  function pick(pool, n) {
+    var wrong = shuffle(pool.filter(function (q) { return st(q) && !st(q).ok; })).slice(0, 2);
+    var fresh = pool.filter(function (q) { return !st(q); }).sort(function (a, b) { return a.l - b.l; });
+    var list = wrong.concat(fresh).slice(0, n);
+    if (list.length < n) {
+      var done = shuffle(pool.filter(function (q) { return st(q) && st(q).ok && list.indexOf(q) < 0; }));
+      list = list.concat(done.slice(0, n - list.length));
+    }
+    return list.sort(function (a, b) { return a.l - b.l; });
+  }
+
+  function bar(pct, cls) { var b = h('div', { class: 'bar ' + (cls || '') }, h('i')); b.firstChild.style.width = Math.min(100, pct) + '%'; return b; }
+
+  function home() {
+    onKey = null;
+    var next = TOPICS.filter(function (t) { return doneCount(t) < t.questions.length; })[0] || TOPICS[0];
+    var wrong = wrongList(), tc = todayCount();
+    var solved = ALL.filter(function (q) { return st(q) && st(q).ok; }).length;
+    show(
+      h('div', { class: 'row' }, h('h1', { class: 'grow' }, 'DBMS CE2 Practice'),
+        h('button', { class: 'small', onclick: chooseUser }, USER + ' (switch)')),
+      h('div', { class: 'mute' }, 'Small rounds of ' + ROUND + '. One question at a time. Answers explained simply.'),
+      h('div', { class: 'stats' },
+        h('div', { class: 'stat' }, h('b', {}, tc + ' / ' + GOAL), h('span', { class: 'mute small' }, 'today')),
+        h('div', { class: 'stat' }, h('b', {}, streak()), h('span', { class: 'mute small' }, 'day streak')),
+        h('div', { class: 'stat' }, h('b', {}, solved + ' / ' + ALL.length), h('span', { class: 'mute small' }, 'solved'))),
+      h('div', { class: 'card' },
+        h('h2', {}, tc ? 'Keep going' : 'Start with just ' + ROUND + ' questions'),
+        h('div', { class: 'mute small', style: 'margin-bottom:12px' }, 'About 3 minutes. Starts easy. Next up: ' + next.title),
+        h('button', { class: 'primary big', id: 'go', onclick: function () { startTopic(next); } }, 'Start ' + ROUND + ' questions'),
+        bar(tc / GOAL * 100, 'good')),
+      wrong.length ? h('div', { class: 'card' },
+        h('div', { class: 'row' },
+          h('div', { class: 'grow' }, h('h2', {}, 'Fix my mistakes'), h('div', { class: 'mute small' }, wrong.length + ' question' + (wrong.length > 1 ? 's' : '') + ' to retry')),
+          h('button', { onclick: function () { quiz(shuffle(wrong).slice(0, ROUND), 'Mistakes', function () { return shuffle(wrongList()).slice(0, ROUND); }); } }, 'Retry'))) : null,
+      h('h2', { style: 'margin-top:26px' }, 'Topics'),
+      h('div', {}, TOPICS.map(function (t) {
+        var d = doneCount(t), n = t.questions.length;
+        return h('div', { class: 'card' },
+          h('div', { class: 'row' },
+            h('div', { class: 'grow' },
+              h('h2', {}, t.title),
+              h('div', { class: 'mute small' }, t.sub),
+              h('div', { class: 'mute small' }, d + ' / ' + n + ' solved' + (d === n ? ' (done)' : ''))),
+            h('button', { onclick: function () { startTopic(t); } }, d === n ? 'Practice again' : d ? 'Continue' : 'Start')),
+          bar(d / n * 100, d === n ? 'good' : ''));
+      }).reduce(function (f, el) { f.appendChild(el); return f; }, document.createDocumentFragment())),
+      h('div', { class: 'row' },
+        h('button', { class: 'link small', onclick: backup }, 'Back up my progress'),
+        h('button', { class: 'link small', onclick: restore }, 'Restore from backup'),
+        h('button', { class: 'link small', onclick: function () { if (confirm('Clear all progress for ' + USER + '?')) { S = { q: {}, days: {} }; save(); home(); } } }, 'Reset progress'))
+    );
+    var go = document.getElementById('go'); if (go) go.focus();
+  }
+
+  function startTopic(t) { quiz(pick(t.questions, ROUND), t.title, function () { return pick(t.questions, ROUND); }); }
+
+  function explainBox(q, kind) {
+    var title = kind === 'ok' ? 'Correct' : kind === 'skip' ? 'No problem. Here is how it works:' : 'Not quite. Here is the easy way to see it:';
+    var body = q.w.length > 1
+      ? h('ol', {}, q.w.map(function (s) { return h('li', {}, s); }).reduce(function (f, el) { f.appendChild(el); return f; }, document.createDocumentFragment()))
+      : h('p', {}, q.w[0]);
+    return h('div', { class: 'explain ' + (kind === 'ok' ? 'ok' : 'no') },
+      h('h3', {}, title),
+      kind !== 'ok' ? h('p', {}, h('b', {}, 'Answer: '), q.o[0]) : null,
+      body,
+      q.tip ? h('div', { class: 'tip' }, 'Remember: ' + q.tip) : null);
+  }
+
+  function tableEl(t) {
+    var tb = h('table', {}), tr = h('tr', {});
+    t.h.forEach(function (c) { tr.appendChild(h('th', {}, c)); }); tb.appendChild(tr);
+    t.r.forEach(function (r) { var x = h('tr', {}); r.forEach(function (c) { x.appendChild(h('td', {}, c)); }); tb.appendChild(x); });
+    return tb;
+  }
+
+  function quiz(list, label, more) {
+    if (!list.length) return home();
+    var i = 0, res = [];
+    function render() {
+      var q = list[i], opts = shuffle(q.o), answered = false, btns = [];
+      var dots = h('div', { class: 'dots' });
+      list.forEach(function (_, k) { dots.appendChild(h('i', { class: k < i ? (res[k] ? 'ok' : 'no') : k === i ? 'now' : '' })); });
+      var after = h('div', {});
+      function answer(choice) {
+        if (answered) return; answered = true;
+        var ok = choice === q.o[0];
+        btns.forEach(function (b) {
+          b.disabled = true;
+          if (b._v === q.o[0]) b.classList.add('right');
+          else if (b._v === choice) b.classList.add('wrong');
+        });
+        skip.remove();
+        res[i] = ok;
+        var prev = S.q[q.id] || { n: 0 };
+        S.q[q.id] = { n: prev.n + 1, ok: ok };
+        var dk = dayKey(new Date()); S.days[dk] = (S.days[dk] || 0) + 1; save();
+        var last = i === list.length - 1;
+        var nb = h('button', { class: 'primary big', onclick: next }, last ? 'See results' : 'Next question');
+        after.appendChild(explainBox(q, ok ? 'ok' : choice == null ? 'skip' : 'no'));
+        after.appendChild(nb); nb.focus();
+        dots.children[i].className = ok ? 'ok' : 'no';
+      }
+      function next() { i++; if (i < list.length) render(); else results(); }
+      var skip = h('button', { class: 'link', onclick: function () { answer(null); } }, "I'm not sure, show me how");
+      var optWrap = h('div', {});
+      opts.forEach(function (o, k) {
+        var b = h('button', { class: 'opt', onclick: function () { answer(o); } }, h('span', { class: 'k' }, k + 1), h('span', {}, o));
+        b._v = o; btns.push(b); optWrap.appendChild(b);
+      });
+      onKey = function (e) {
+        if (!answered && e.key >= '1' && e.key <= String(opts.length)) answer(opts[+e.key - 1]);
+      };
+      show(
+        h('div', { class: 'row' },
+          h('button', { class: 'link small', onclick: home }, 'Home'),
+          h('div', { class: 'grow' }),
+          h('span', { class: 'chip' }, ['', 'Easy', 'Medium', 'Tricky'][q.l]),
+          h('span', { class: 'mute small' }, (i + 1) + ' of ' + list.length)),
+        dots,
+        h('div', { class: 'mute small' }, q.topic.title),
+        h('div', { class: 'q' }, q.q),
+        q.t ? tableEl(q.t) : null,
+        optWrap, skip, after);
+    }
+    function results() {
+      onKey = null;
+      var right = res.filter(Boolean).length, n = list.length, tc = todayCount();
+      var msg = right === n ? 'Perfect round.' : right >= n - 1 ? 'Nearly perfect.' : right >= n / 2 ? 'Good work. The missed ones will come back later.' : 'That is fine. Read the explanations below, they will come back later.';
+      var missed = list.filter(function (_, k) { return !res[k]; });
+      var nextList = more ? more() : [];
+      var nb = nextList.length ? h('button', { class: 'primary big', onclick: function () { quiz(nextList, label, more); } }, 'Next ' + nextList.length + ' question' + (nextList.length > 1 ? 's' : '')) : null;
+      var missWrap = h('div', {});
+      missed.forEach(function (q) {
+        missWrap.appendChild(h('div', { class: 'miss' }, h('div', { class: 'mq' }, q.q), q.t ? tableEl(q.t) : null, explainBox(q, 'no')));
+      });
+      show(
+        h('div', { class: 'card', style: 'text-align:center' },
+          h('div', { class: 'mute' }, label),
+          h('div', { class: 'score' }, right + ' / ' + n),
+          h('div', {}, msg),
+          h('div', { class: 'mute small', style: 'margin-top:10px' }, 'Today: ' + tc + ' / ' + GOAL + (tc >= GOAL ? '. Daily goal done.' : '')),
+          bar(tc / GOAL * 100, 'good')),
+        nb,
+        h('button', { class: 'big', style: 'margin-top:10px', onclick: home }, 'Home'),
+        missed.length ? h('div', { class: 'card' }, h('h2', {}, 'What you missed'), missWrap) : null);
+      (nb || app.querySelector('button')).focus();
+    }
+    render();
+  }
+
+  document.addEventListener('keydown', function (e) { if (onKey) onKey(e); });
+  if (USER) { S = load(); home(); } else chooseUser();
+})();
