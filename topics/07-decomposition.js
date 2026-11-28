@@ -1,6 +1,6 @@
 // In every question the FIRST option is the correct one (the app shuffles them).
 TOPICS.push({
-  id: 'decomp', lect: 15,
+  id: 'decomp', lect: 15, vid: 7,
   title: 'Decomposition, Lossless Join, Dependency Preservation',
   sub: 'Splitting a relation correctly',
   questions: [
@@ -45,6 +45,22 @@ TOPICS.push({
     { l: 2, q: "Which property must a decomposition ALWAYS have?",
       o: ["Lossless join", "Dependency preservation", "Fewer rows than the original", "Only two tables"],
       w: ["A lossy decomposition gives wrong data on joining, so lossless join is compulsory.", "Dependency preservation is desirable but can sometimes be given up (for example to reach BCNF)."],
-      tip: "Lossless: must. Dependency preserving: nice to have." }
+      tip: "Lossless: must. Dependency preserving: nice to have." },
+    { l: 2, q: "R(A, B, C) has the two rows shown. It is split into R1(A, B) and R2(B, C). How many rows does the natural join of R1 and R2 have?",
+      t: { h: ["A", "B", "C"], r: [["1", "x", "p"], ["2", "x", "q"]] },
+      o: ["4", "2", "3", "1"],
+      w: ["R1(A, B) = (1, x), (2, x). R2(B, C) = (x, p), (x, q).", "The join matches on B. Every row has B = x, so each row of R1 pairs with each row of R2.", "2 × 2 = 4 rows: (1,x,p), (1,x,q), (2,x,p), (2,x,q)."] },
+    { l: 2, q: "In that join of R1(A, B) and R2(B, C), how many of the 4 rows are spurious tuples?",
+      t: { h: ["A", "B", "C"], r: [["1", "x", "p"], ["2", "x", "q"]] },
+      o: ["2", "0", "4", "1"],
+      w: ["The original table had only (1, x, p) and (2, x, q).", "The join also produced (1, x, q) and (2, x, p), which were never in the original.", "Those 2 extra rows are spurious tuples, so the decomposition is lossy."],
+      tip: "Spurious tuples = rows in the join that were not in the original." },
+    { l: 2, q: "The same R(A, B, C) is split instead into R1(A, B) and R2(A, C). What does the natural join give?",
+      t: { h: ["A", "B", "C"], r: [["1", "x", "p"], ["2", "x", "q"]] },
+      o: ["Exactly the 2 original rows, so it is lossless", "4 rows, so it is lossy", "1 row, so it is lossy", "No rows"],
+      w: ["R1(A, B) = (1, x), (2, x). R2(A, C) = (1, p), (2, q).", "The join matches on A. A = 1 pairs only with (1, p), and A = 2 only with (2, q).", "Result: (1, x, p) and (2, x, q), the original table. The common attribute A is unique here, which is why it works."] },
+    { l: 2, q: "Which of these is NOT a condition for R1 and R2 to be a lossless decomposition of R?",
+      o: ["R1 and R2 must have the same number of rows", "The attributes of R1 and R2 together must cover all attributes of R", "R1 and R2 must have at least one common attribute", "The common attribute(s) must be a key of R1 or of R2"],
+      w: ["The three conditions are: union of attributes = R, a non-empty intersection, and the intersection being a key of at least one of the two tables.", "The number of rows in each table does not matter."] }
   ]
 });
