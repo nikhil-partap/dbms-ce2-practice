@@ -53,7 +53,9 @@ th,td{border:1px solid var(--line);padding:6px 12px;text-align:left;white-space:
 .miss{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 .miss .mq{font-weight:600;white-space:pre-line}
 textarea,pre{width:100%;font:14px/1.5 ui-monospace,Consolas,monospace;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px}
-pre{overflow-x:auto;white-space:pre}
+pre{overflow-x:auto;white-space:pre;tab-size:18}
+.chip.ok{border-color:var(--good);color:var(--good)}
+button[disabled]{opacity:.6;cursor:default}
 </style>
 </head>
 <body>
@@ -82,6 +84,7 @@ window.TOPICS = [];
   'topics/19-coding.js',
   'topics/20-bcnf.js',
   'topics/21-dep-preservation.js',
+  'topics/22-testpad.js',
   'app.js'
 ].forEach(function (s) { document.write('<script src="' + s + '?t=' + Date.now() + '"><\/script>'); });
 </script>

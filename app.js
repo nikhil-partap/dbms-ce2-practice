@@ -186,6 +186,11 @@
         h('div', { class: 'row' },
           h('div', { class: 'grow' }, h('h2', {}, 'Fix my mistakes'), h('div', { class: 'mute small' }, wrong.length + ' question' + (wrong.length > 1 ? 's' : '') + ' to retry')),
           h('button', { onclick: function () { quiz(shuffle(wrong).slice(0, ROUND), 'Mistakes', function () { return shuffle(wrongList()).slice(0, ROUND); }); } }, 'Retry'))) : null,
+      TP ? h('div', { class: 'card' },
+        h('div', { class: 'row' },
+          h('div', { class: 'grow' }, h('h2', {}, 'TestPad practice set'),
+            h('div', { class: 'mute small' }, TP.questions.length + ' SQL questions given for practice. Run and check them on real MySQL. ' + tpPassed() + ' / ' + TP.questions.length + ' passed.')),
+          h('button', { class: 'primary', onclick: tpList }, 'Open'))) : null,
       window.SETUP_SQL ? h('div', { class: 'card' },
         h('div', { class: 'row' },
           h('div', { class: 'grow' }, h('h2', {}, 'Practice tables for MySQL'), h('div', { class: 'mute small' }, 'Coding questions use these tables. Run this once in MySQL so you can test your answers for real.')),
@@ -327,5 +332,105 @@
   }
 
   document.addEventListener('keydown', function (e) { if (onKey) onKey(e); });
+  // ---- TestPad practice set: answers run on real MySQL through a small relay function ----
+  var TP = window.TESTPAD;
+  function tpState(q) { return S.q['tp-' + q.n]; }
+  function tpPassed() { return TP.questions.filter(function (q) { return tpState(q) && tpState(q).ok; }).length; }
+  function runSql(sql) {
+    return fetch(SB_URL + '/functions/v1/run-sql', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ sql: sql }) })
+      .then(function (r) { return r.json().catch(function () { throw new Error('The MySQL runner is not reachable (HTTP ' + r.status + ').'); }); })
+      .then(function (d) { if (d.error || d.message) throw new Error(d.error || d.message); return d; });
+  }
+  // outputs are compared ignoring trailing spaces and blank lines at the ends
+  function tidy(s) { return s.replace(/\r/g, '').split('\n').map(function (l) { return l.replace(/\s+$/, ''); }).join('\n').trim(); }
+
+  function tpList() {
+    onKey = null; atHome = false;
+    var wrap = h('div', {}), last = '';
+    TP.questions.forEach(function (q, i) {
+      if (q.topic !== last) {
+        last = q.topic;
+        wrap.appendChild(h('h2', { style: 'margin-top:22px' }, q.topic, q.syl ? null : h('span', { class: 'chip', style: 'margin-left:8px' }, 'not in ST2 syllabus')));
+      }
+      var st = tpState(q);
+      wrap.appendChild(h('button', { class: 'opt', onclick: function () { tpQuestion(i); } },
+        h('span', { class: 'k' }, q.n), h('span', { class: 'grow' }, q.q.length > 110 ? q.q.slice(0, 110) + '...' : q.q),
+        h('span', { class: 'chip' + (st && st.ok ? ' ok' : '') }, st ? (st.ok ? 'Passed' : 'Tried') : 'New')));
+    });
+    show(
+      h('div', { class: 'row' }, h('button', { class: 'link small', onclick: home }, 'Home'), h('div', { class: 'grow' }),
+        h('span', { class: 'mute small' }, tpPassed() + ' / ' + TP.questions.length + ' passed')),
+      h('h1', {}, 'TestPad practice set'),
+      h('div', { class: 'mute' }, 'The ' + TP.questions.length + ' SQL questions given for practice. Write the query, run it on real MySQL, then submit to check it against the expected output.'),
+      wrap);
+  }
+
+  function tpQuestion(i) {
+    onKey = null; atHome = false;
+    var q = TP.questions[i], dkey = 'tp-draft-' + USER + '-' + q.n, st = tpState(q);
+    var ta = h('textarea', { rows: 12, spellcheck: 'false', placeholder: 'Write your MySQL here' });
+    try { ta.value = localStorage.getItem(dkey) || ''; } catch (e) {}
+    ta.addEventListener('input', function () { try { localStorage.setItem(dkey, ta.value); } catch (e) {} });
+    ta.addEventListener('keydown', function (e) { if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); } });
+    var out = h('div', {});
+    function panel(cls, title) {
+      var p = h('div', { class: 'explain ' + cls }, h('h3', {}, title));
+      for (var k = 2; k < arguments.length; k++) if (arguments[k]) p.appendChild(arguments[k]);
+      out.innerHTML = ''; out.appendChild(p);
+    }
+    function record(ok) {   // once passed, a question stays passed
+      var id = 'tp-' + q.n, prev = S.q[id] || { n: 0 };
+      S.q[id] = { n: prev.n + 1, ok: ok || !!prev.ok };
+      var dk = dayKey(new Date()); S.days[dk] = (S.days[dk] || 0) + 1; save();
+    }
+    function go(submit) {
+      var code = ta.value.trim();
+      if (!code) return panel('no', 'Write a query first');
+      panel('', 'Running on MySQL...');
+      runBtn.disabled = subBtn.disabled = true;
+      // every run starts from a fresh database: setup script, then the answer, then (on submit) the check queries
+      var sql = TP.pre + '\n' + TP.setups[q.setup] + '\n\n' + code + '\n' + (submit && q.check ? "\nSELECT '" + TP.mark + "' AS '';\n" + q.check + '\n' : '');
+      runSql(sql).then(function (d) {
+        var so = d.stdout || '', cut = so.indexOf(TP.mark + '\n');
+        var mine = submit && q.check ? (cut < 0 ? '' : so.slice(cut + TP.mark.length + 1)) : so;
+        if (d.stderr) {
+          if (submit) record(false);
+          // MySQL counts lines from the top of the whole script; show the line within the answer instead
+          var skip = (TP.pre + '\n' + TP.setups[q.setup] + '\n\n').split('\n').length - 1;
+          var msg = d.stderr.trim().replace(/at line (\d+)/g, function (m, n) { return +n > skip ? 'at line ' + (n - skip) + ' of your answer' : m; });
+          return panel('no', 'MySQL error', h('pre', { style: 'white-space:pre-wrap' }, msg));
+        }
+        if (!submit) return panel('', 'Output', h('pre', {}, (cut < 0 ? so : so.slice(0, cut)).trim() || '(no rows to show; the statements ran without errors)'));
+        var ok = tidy(mine) === tidy(q.expected); record(ok);
+        if (ok) panel('ok', 'Passed. Your output matches the expected result.', h('pre', {}, mine.trim()));
+        else panel('no', 'Not matching yet', h('p', {}, h('b', {}, 'Your output')), h('pre', {}, mine.trim() || '(nothing)'),
+          h('p', {}, h('b', {}, 'Expected output')), h('pre', {}, q.expected.trim()),
+          q.check ? h('p', { class: 'mute small' }, 'Checked by running: ' + q.check.replace(/\n/g, ' ')) : null);
+      }).catch(function (e) { panel('no', 'Could not run the query', h('p', {}, String(e.message || e))); })
+        .then(function () { runBtn.disabled = subBtn.disabled = false; });
+    }
+    var runBtn = h('button', { onclick: function () { go(false); } }, 'Run');
+    var subBtn = h('button', { class: 'primary', onclick: function () { go(true); } }, 'Submit');
+    var selfMark = h('div', { class: 'row', style: 'margin-top:10px' },
+      h('button', { class: 'primary grow', onclick: function () { record(true); panel('ok', 'Marked as passed'); } }, 'I got it right'),
+      h('button', { class: 'grow', onclick: function () { record(false); panel('no', 'Marked as not yet right'); } }, 'I missed something'));
+    var solBtn = h('button', { class: 'link', onclick: function () { panel('', 'Model solution', h('pre', {}, q.sol), q.norun ? selfMark : null); } }, 'Show solution');
+    show(
+      h('div', { class: 'row' },
+        h('button', { class: 'link small', onclick: tpList }, 'All questions'), h('div', { class: 'grow' }),
+        i > 0 ? h('button', { class: 'small', onclick: function () { tpQuestion(i - 1); } }, 'Previous') : null,
+        i < TP.questions.length - 1 ? h('button', { class: 'small', onclick: function () { tpQuestion(i + 1); } }, 'Next') : null),
+      h('div', { class: 'row', style: 'margin-top:10px' },
+        h('span', { class: 'chip' }, 'Practice Question ' + q.n), h('span', { class: 'chip' }, q.topic),
+        st ? h('span', { class: 'chip' + (st.ok ? ' ok' : '') }, st.ok ? 'Passed' : 'Tried') : null,
+        q.syl ? null : h('span', { class: 'chip' }, 'not in ST2 syllabus')),
+      h('div', { class: 'q' }, q.q),
+      h('details', { style: 'margin-bottom:12px' }, h('summary', { class: 'mute small', style: 'cursor:pointer;margin-bottom:8px' }, 'Tables and data (this setup script runs automatically before your answer)'), h('pre', {}, TP.setups[q.setup])),
+      q.norun ? h('div', { class: 'mute small', style: 'margin-bottom:8px' }, 'This one cannot be run here: the MySQL runner does not allow CREATE USER, GRANT or REVOKE. Write it, compare with the solution and mark yourself.') : null,
+      ta,
+      h('div', { class: 'row' }, q.norun ? null : runBtn, q.norun ? null : subBtn, solBtn),
+      out);
+  }
+
   if (USER) { S = load(); home(); pull(); } else chooseUser();
 })();
