@@ -140,21 +140,19 @@
 
   function bar(pct, cls) { var b = h('div', { class: 'bar ' + (cls || '') }, h('i')); b.firstChild.style.width = Math.min(100, pct) + '%'; return b; }
 
-  // Official ST2 notice (CUIET/CSE/ACAD/2026/391, dated 28-11-2026).
-  function examCard() {
+  // Official ST2 notice, shown inside the app in an overlay (no navigation away).
+  function examDays() {
     var t = new Date(); t.setHours(0, 0, 0, 0);
-    var days = Math.round((new Date(2026, 11, 5) - t) / 864e5);
-    var when = days > 1 ? days + ' days left' : days === 1 ? 'Tomorrow' : days === 0 ? 'Today' : 'Done';
-    return h('div', { class: 'card' },
-      h('div', { class: 'row' },
-        h('div', { class: 'grow' }, h('h2', {}, 'ST2 exam: Saturday, 5 Dec 2026'),
-          h('div', { class: 'mute small' }, '60 minutes · 25 marks · online on TestPad, in campus')),
-        h('span', { class: 'chip' }, when)),
-      h('div', { style: 'margin-top:8px' }, '10 MCQs (1 mark each) + 5 SQL queries (3 marks each)'),
-      h('details', { style: 'margin-top:10px' },
-        h('summary', { class: 'mute small', style: 'cursor:pointer' }, 'Syllabus from the official notice'),
-        h('div', { class: 'small', style: 'margin-top:8px' }, 'Introduction to Views and various operation on views, Functional dependencies, Decomposition, lossless join, dependency preservation, Normalization: 1NF, 2NF, 3NF, BCNF, Mini exercise: normalize sample relations, File structures and record formats, Indexing concepts, Primary, secondary, clustered indexes, Hashing and B-tree basics, Introduction to MySQL, Stored Program block structure, Variables, Scope, and Data Types, Control Flow Structures in MySQL, Cursor and Error Handling in MySQL, Stored Procedure with parameters in MySQL, Functions in MySQL, Triggers in MySQL, Transactions and ACID properties'),
-        h('div', { class: 'mute small', style: 'margin-top:6px' }, 'Course 24CSE0209, Database Management System. Not included: 4NF, 5NF, concurrency, serializability, locks, recovery.')));
+    var d = Math.round((new Date(2026, 11, 5) - t) / 864e5);
+    return d > 1 ? d + ' days left' : d === 1 ? 'tomorrow' : d === 0 ? 'today' : 'done';
+  }
+  function showNotice() {
+    var box = h('div', { style: 'position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column' },
+      h('div', { class: 'row', style: 'padding:10px 16px' },
+        h('b', { class: 'grow' }, 'Official ST2 notice'),
+        h('button', { class: 'primary', onclick: function () { box.remove(); } }, 'Close')),
+      h('iframe', { src: 'st2-notice.pdf', title: 'Official ST2 notice', style: 'flex:1;width:100%;border:0;background:#fff' }));
+    document.body.appendChild(box);
   }
 
   function home() {
@@ -169,6 +167,7 @@
     var solved = ALL.filter(function (q) { return st(q) && st(q).ok; }).length;
     show(
       h('div', { class: 'row' }, h('h1', { class: 'grow' }, 'DBMS CE2 Practice'),
+        h('button', { class: 'small', onclick: showNotice }, 'Exam notice · ' + examDays()),
         h('button', { class: 'small', onclick: chooseUser }, USER + ' (switch)')),
       h('div', { class: 'mute small', id: 'sync' }, syncMsg),
       h('div', { class: 'mute' }, 'Small rounds of ' + ROUND + '. One question at a time. Answers explained simply.'),
@@ -176,7 +175,6 @@
         h('div', { class: 'stat' }, h('b', {}, tc + ' / ' + GOAL), h('span', { class: 'mute small' }, 'today')),
         h('div', { class: 'stat' }, h('b', {}, streak()), h('span', { class: 'mute small' }, 'day streak')),
         h('div', { class: 'stat' }, h('b', {}, solved + ' / ' + ALL.length), h('span', { class: 'mute small' }, 'solved'))),
-      examCard(),
       h('div', { class: 'card' },
         h('h2', {}, tc ? 'Keep going' : 'Start with a short round'),
         h('div', { class: 'mute small', style: 'margin-bottom:12px' }, left(pool)
