@@ -2,11 +2,13 @@
    Ink on paper everywhere; the only loud thing is the examiner's red pen (marks, margin notes).
    Serif = the paper's voice (questions, answers). Sans = the tool's voice (buttons, labels). Mono = SQL. Hand = examiner. */
 
+/* Two themes: a sheet of paper on a desk (light), and the same sheet at night (dark).
+   The theme follows the device until the user picks one; the pick is stored as data-theme on <html>. */
 :root {
-  color-scheme: light dark;
-  --paper: #FBFCFE; --inset: #EEF2F8; --rule: #CCD5E4; --rule-2: #9DADC6; --ink: #15213B; --faded: #5B6880;
+  color-scheme: light;
+  --desk: #E7ECF3; --paper: #FDFDFE; --inset: #EEF2F8; --rule: #CCD5E4; --rule-2: #9DADC6; --ink: #15213B; --faded: #5B6880;
   --pen: #1E40C8; --on-pen: #FFFFFF; --red: #CF2E2A; --green: #17773F; --hl: #FFF0A0;
-  --ok-bg: #E4F3E8; --no-bg: #FBE8E6; --margin-rule: rgba(207, 46, 42, .42);
+  --ok-bg: #E4F3E8; --no-bg: #FBE8E6; --margin-rule: rgba(207, 46, 42, .45);
   --sql-type: #7A3EB1; --sql-str: #A3421F; --sql-num: #0C6E66;
   --serif: "STIX Two Text", Cambria, "Times New Roman", serif;
   --sans: "Anek Latin", "Segoe UI", system-ui, sans-serif;
@@ -16,18 +18,27 @@
   --gap: 28px;  /* margin column to content; the red rule runs down the middle of it */
   --pad: 24px;  /* page side padding */
 }
+/* The dark values appear twice on purpose: once for "device is dark and nothing picked", once for "dark picked". Keep both in step. */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #0F1521; --inset: #172134; --rule: #2A3852; --rule-2: #4C5E82; --ink: #E7ECF6; --faded: #9AA7BF;
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --desk: #090E17; --paper: #121A29; --inset: #1A2538; --rule: #2B3954; --rule-2: #52658E; --ink: #E9EDF6; --faded: #9DAAC2;
     --pen: #93ABFF; --on-pen: #0B1430; --red: #FF7C6E; --green: #63D395; --hl: rgba(255, 214, 90, .24);
-    --ok-bg: rgba(99, 211, 149, .13); --no-bg: rgba(255, 124, 110, .13); --margin-rule: rgba(255, 124, 110, .38);
+    --ok-bg: rgba(99, 211, 149, .13); --no-bg: rgba(255, 124, 110, .13); --margin-rule: rgba(255, 124, 110, .55);
     --sql-type: #C9A2FF; --sql-str: #FFB59E; --sql-num: #7FD8CB;
   }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --desk: #090E17; --paper: #121A29; --inset: #1A2538; --rule: #2B3954; --rule-2: #52658E; --ink: #E9EDF6; --faded: #9DAAC2;
+  --pen: #93ABFF; --on-pen: #0B1430; --red: #FF7C6E; --green: #63D395; --hl: rgba(255, 214, 90, .24);
+  --ok-bg: rgba(99, 211, 149, .13); --no-bg: rgba(255, 124, 110, .13); --margin-rule: rgba(255, 124, 110, .55);
+  --sql-type: #C9A2FF; --sql-str: #FFB59E; --sql-num: #7FD8CB;
 }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.5 var(--sans); font-stretch: 94%; }
+body { margin: 0; background: var(--desk); color: var(--ink); font: 400 16px/1.5 var(--sans); font-stretch: 94%; }
 h1, h2, h3, p { margin: 0; }
 h1 { font: 600 36px/1.1 var(--serif); letter-spacing: -.01em; }
 h2 { font: 600 24px/1.2 var(--serif); }
@@ -46,10 +57,12 @@ button[disabled] { cursor: default; }
 .btn.small { padding: 8px 12px; font-size: 14px; }
 .btn.link { border-color: transparent; background: none; color: var(--pen); text-decoration: underline; text-underline-offset: 3px; padding-left: 4px; padding-right: 4px; }
 .btn[disabled] { opacity: .55; }
+.btn.icon { display: inline-flex; align-items: center; gap: 7px; }
+.btn.icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .acts { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
 /* Top bar */
-.top { position: sticky; top: 0; z-index: 5; background: var(--paper); border-bottom: 1px solid var(--rule); }
+.top { position: sticky; top: 0; z-index: 5; background: var(--desk); border-bottom: 1px solid var(--rule); }
 .top-in { max-width: 940px; margin: 0 auto; padding: 9px var(--pad); display: flex; align-items: center; gap: 12px; min-height: 52px; }
 .top-in.w-narrow { max-width: 800px; }
 .top-in.w-lab { max-width: 1560px; }
@@ -58,7 +71,7 @@ button[disabled] { cursor: default; }
 .sync { font-size: 13px; margin-right: 4px; }
 
 /* The sheet: a content column with a ruled margin on its left. Numbers and the examiner's notes live in the margin. */
-.sheet { position: relative; max-width: 940px; margin: 0 auto; min-height: calc(100vh - 53px); padding: 36px var(--pad) 96px calc(var(--pad) + var(--m) + var(--gap)); }
+.sheet { position: relative; max-width: 940px; margin: 20px auto 40px; min-height: calc(100vh - 113px); background: var(--paper); border: 1px solid var(--rule); border-radius: 3px; padding: 36px var(--pad) 96px calc(var(--pad) + var(--m) + var(--gap)); }
 .sheet.narrow { max-width: 800px; }
 .sheet::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--pad) + var(--m) + var(--gap) / 2); width: 1px; background: var(--margin-rule); }
 .has-mg { position: relative; }
@@ -89,10 +102,10 @@ button[disabled] { cursor: default; }
 .syl-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 32px; }
 .syl-note { margin-top: 8px; font-size: 14.5px; max-width: 70ch; }
 .syl-note .btn.link { padding: 0; font-size: inherit; font-weight: 500; }
-.seg { display: inline-flex; border: 1.5px solid var(--rule-2); border-radius: 6px; overflow: hidden; }
+.seg { display: inline-flex; border: 1.5px solid var(--rule-2); border-radius: 6px; overflow: hidden; background: var(--paper); }
 .seg button { padding: 8px 14px; font: 600 14px/1 var(--sans); }
 .seg button + button { border-left: 1.5px solid var(--rule-2); }
-.seg button.on { background: var(--ink); color: var(--paper); }
+.seg button.on { background: var(--pen); color: var(--on-pen); }
 .seg button:focus-visible { outline-offset: -3px; }
 .syl { margin-top: 16px; border-top: 1.5px solid var(--ink); }
 .syl-r { display: grid; grid-template-columns: minmax(0, 1fr) 104px 92px; gap: 16px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--rule); }
@@ -209,7 +222,7 @@ pre.wrap { white-space: pre-wrap; }
 .tq-s { justify-self: end; font-size: 13px; }
 
 /* TestPad practice set: the lab screen (question | editor over test cases) */
-.labbg { background: var(--inset); min-height: calc(100vh - 53px); }
+.labbg { min-height: calc(100vh - 53px); }
 .lab { max-width: 1560px; margin: 0 auto; padding: 16px var(--pad) 64px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; }
 .pane { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 18px 20px 20px; min-width: 0; }
 .tp-h { font: 600 27px/1.2 var(--serif); margin: 2px 0 14px; }
@@ -265,7 +278,9 @@ pre.wrap { white-space: pre-wrap; }
   :root { --m: 26px; --gap: 14px; --pad: 14px; }
   h1 { font-size: 28px; }
   h2 { font-size: 21px; }
-  .sheet { padding-top: 24px; padding-bottom: 72px; }
+  .sheet { margin: 0; border: 0; border-radius: 0; min-height: calc(100vh - 53px); padding-top: 24px; padding-bottom: 72px; }
+  .hide-s { display: none; }
+  .btn.small { padding: 8px 10px; }
   .note { position: static; display: inline-block; width: auto; transform: rotate(-3deg); margin: 0 0 8px; }
   .letter { font-size: 23px; top: 28px; }
   .mg.num { font-size: 14px; }

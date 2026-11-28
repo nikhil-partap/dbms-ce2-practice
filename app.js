@@ -181,9 +181,29 @@
     return pre;
   }
 
-  function top(width) {   // remaining arguments go on the right of the bar
+  // Theme: follows the device until the user picks one; the pick is remembered in this browser (index.html applies it before first paint).
+  try { var savedTheme = localStorage.getItem('dbms-theme'); if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.setAttribute('data-theme', savedTheme); } catch (e) {}
+  function theme() { return document.documentElement.getAttribute('data-theme') || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); }
+  function themeBtn() {
+    var to = theme() === 'dark' ? 'light' : 'dark';
+    var svg = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+    p.setAttribute('d', to === 'light'
+      ? 'M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'
+      : 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z');
+    svg.appendChild(p);
+    var b = h('button', { class: 'btn small icon', 'aria-label': 'Switch to the ' + to + ' theme', onclick: function () {
+      document.documentElement.setAttribute('data-theme', to);
+      try { localStorage.setItem('dbms-theme', to); } catch (e) {}
+      b.replaceWith(themeBtn());
+    } }, svg, h('span', { class: 'hide-s' }, to === 'light' ? 'Light' : 'Dark'));
+    return b;
+  }
+
+  function top(width) {   // remaining arguments go on the right of the bar, before the theme switch
     var right = h('div', { class: 'top-r' });
     for (var i = 1; i < arguments.length; i++) if (arguments[i]) right.appendChild(arguments[i]);
+    right.appendChild(themeBtn());
     return h('header', { class: 'top' }, h('div', { class: 'top-in ' + (width || '') },
       h('button', { class: 'brand', onclick: function () { if (USER) home(); } }, 'DBMS ST2 practice'), right));
   }
@@ -246,7 +266,6 @@
     show(top('w-narrow'), h('main', { class: 'sheet narrow' }, paperHead(),
       h('h2', { class: 'sub-h' }, 'Who is practising?'), list,
       h('p', { class: 'faded', style: 'margin-top:14px;font-size:14.5px' }, 'Each person has their own progress.')));
-    list.querySelector('button').focus();
   }
 
   function home() {
@@ -296,7 +315,7 @@
       top('',
         h('span', { class: 'sync faded', id: 'sync', role: 'status' }, syncMsg),
         h('button', { class: 'btn small', onclick: showNotice }, 'Exam notice'),
-        h('button', { class: 'btn small', onclick: chooseUser }, USER + ' (switch)')),
+        h('button', { class: 'btn small', 'aria-label': 'Switch user, now ' + USER, onclick: chooseUser }, USER, h('span', { class: 'hide-s' }, ' (switch)'))),
       h('main', { class: 'sheet' },
         paperHead(), secA, secB,
         h('div', { class: 'syl-h' }, h('h2', {}, 'Syllabus'),
@@ -312,7 +331,6 @@
           h('button', { onclick: backup }, 'Back up my progress'),
           h('button', { onclick: restore }, 'Restore from a backup'),
           h('button', { onclick: function () { if (confirm('Clear all progress for ' + USER + '?')) { S = { q: {}, days: {} }; synced = true; save(); home(); } } }, 'Reset my progress'))));
-    var go = document.getElementById('go'); if (go) go.focus({ preventScroll: true });
   }
   function copyTables(e) {
     var b = e.currentTarget, sql = window.SETUP_SQL;
