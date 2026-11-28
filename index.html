@@ -55,6 +55,17 @@ th,td{border:1px solid var(--line);padding:6px 12px;text-align:left;white-space:
 textarea,pre{width:100%;font:14px/1.5 ui-monospace,Consolas,monospace;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px}
 pre{overflow-x:auto;white-space:pre;tab-size:18}
 .chip.ok{border-color:var(--good);color:var(--good)}
+#app.wide{max-width:1400px}
+.tp{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:start}
+.tp .pane{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.tp .left{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+@media (max-width:900px){.tp{grid-template-columns:1fr}.tp .left{position:static;max-height:none}}
+.cases{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.case{font-size:13px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--mute)}
+.case.ok{border-color:var(--good);color:var(--good)} .case.no{border-color:var(--bad);color:var(--bad)}
+.tcbox{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.tcbox pre{margin:6px 0 10px} pre.good{border-color:var(--good)} pre.bad{border-color:var(--bad)}
+.goodtxt{color:var(--good)} .badtxt{color:var(--bad)}
 button[disabled]{opacity:.6;cursor:default}
 </style>
 </head>
