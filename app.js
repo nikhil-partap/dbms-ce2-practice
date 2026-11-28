@@ -1,5 +1,6 @@
-// DBMS practice app. Topic files push into window.TOPICS.
-// Question shape: { l: level 1-3, q: text, o: [options, the FIRST one is correct], w: [explanation steps], tip, t: {h:[], r:[[]]} }
+// DBMS practice app. Topic files push into window.TOPICS; the TestPad set is window.TESTPAD.
+// MCQ shape:    { l: level 1-3, q: text, o: [options, the FIRST one is correct], w: [explanation steps], tip, t: {h:[], r:[[]]} }
+// Coding shape: { l, q: task, sol: model solution, w: [key points] }   (self-marked)
 (function () {
   var BASE = 'dbms-practice-v1', USERS = ['Nikhil', 'Divya'], ROUND = 5, GOAL = 15;
   var app = document.getElementById('app');
@@ -23,7 +24,9 @@
   // Online sync (Supabase). Progress is always saved in this browser first, then copied to the server.
   // SB_KEY is the project's public (publishable/anon) key; it is safe to ship in the page.
   var SB_URL = 'https://ufrffnvybzvdxtlmhxbx.supabase.co', SB_KEY = 'sb_publishable_91wbGCc3cmXXRafDWPSLfA_Fsiz04ST';
-  var synced = false, syncMsg = SB_KEY ? 'Connecting...' : 'Saved on this device only', pushT = null, atHome = false;
+  // A local preview (localhost) never syncs, so test data cannot overwrite anyone's real progress.
+  var SYNC = !!SB_KEY && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  var synced = false, syncMsg = SYNC ? 'Connecting...' : 'Saved on this device only', pushT = null, atHome = false;
   function setMsg(m) { syncMsg = m; var el = document.getElementById('sync'); if (el) el.textContent = m; }
   function sb(path, opt) {
     opt = opt || {};
@@ -42,7 +45,7 @@
     return out;
   }
   function pull() {
-    if (!SB_KEY || !USER) return;
+    if (!SYNC || !USER) return;
     var u = USER; setMsg('Syncing...');
     sb('dbms_progress?select=data&username=eq.' + encodeURIComponent(u)).then(function (rows) {
       if (USER !== u) return;
@@ -52,7 +55,7 @@
     }).catch(function () { setMsg('Offline. Saved on this device, will sync later.'); });
   }
   function push() {
-    if (!SB_KEY || !USER) return;
+    if (!SYNC || !USER) return;
     if (!synced) return pull();   // never upload before merging with what the server has
     clearTimeout(pushT);
     var u = USER, body = JSON.stringify({ username: u, data: S, updated_at: new Date().toISOString() });
@@ -61,19 +64,6 @@
         .then(function () { if (USER === u) setMsg('Saved online'); })
         .catch(function () { setMsg('Offline. Saved on this device, will sync later.'); });
     }, 600);
-  }
-
-  function chooseUser() {
-    onKey = null; atHome = false;
-    var wrap = h('div', {});
-    USERS.forEach(function (u) {
-      var d = read(u), n = 0, k;
-      for (k in d.q) if (d.q[k].ok) n++;
-      wrap.appendChild(h('button', { class: 'big', style: 'margin:8px 0;text-align:left', onclick: function () { setUser(u); } },
-        h('b', {}, u), h('span', { class: 'mute small' }, '  ' + n + ' solved')));
-    });
-    show(h('h1', {}, 'DBMS CE2 Practice'), h('div', { class: 'card' }, h('h2', {}, 'Who is practising?'), wrap,
-      h('div', { class: 'mute small', style: 'margin-top:8px' }, 'Progress is saved separately for each person in this browser.')));
   }
 
   // Backup code: lets you move progress to another browser or device.
@@ -101,6 +91,9 @@
     return n;
   }
   function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+
+  // ---- Building blocks ----
   function h(tag, attrs) {
     var el = document.createElement(tag), i, k;
     attrs = attrs || {};
@@ -116,7 +109,109 @@
     }
     return el;
   }
-  function show() { app.classList.remove('wide'); app.innerHTML = ''; for (var i = 0; i < arguments.length; i++) if (arguments[i]) app.appendChild(arguments[i]); window.scrollTo(0, 0); }
+  function frag(list) { var f = document.createDocumentFragment(); list.forEach(function (el) { if (el) f.appendChild(el); }); return f; }
+  function show() { app.innerHTML = ''; for (var i = 0; i < arguments.length; i++) if (arguments[i]) app.appendChild(arguments[i]); window.scrollTo(0, 0); }
+  function bar(pct, cls) { var b = h('div', { class: 'bar ' + (cls || '') }, h('i')); b.firstChild.style.width = Math.min(100, pct) + '%'; return b; }
+  function tag(t) { return h('span', { class: 'tag' }, t); }
+
+  // The examiner's pen: ticks, crosses and circled marks are pen strokes (SVG). `drawn` plays the stroke once, when a result appears.
+  var NS = 'http://www.w3.org/2000/svg';
+  function pen(d, cls, drawn) {
+    var s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'pen ' + cls + (drawn ? ' drawn' : '')); s.setAttribute('aria-hidden', 'true');
+    p.setAttribute('d', d); p.setAttribute('pathLength', '1'); s.appendChild(p);
+    return s;
+  }
+  function tick(drawn) { return pen('M4 13.5c2 1.6 3.4 3.4 4.6 5.6C11.5 12.6 15 8 20.5 4', 'tick', drawn); }
+  function cross(drawn) { return pen('M5 5.5c4.2 4 8.6 8.2 13.5 13M19 5c-4.5 4.4-9 8.8-13.6 13.6', 'cross', drawn); }
+  function marks(text, cls) {
+    var ring = pen('M13.5 2.6C6.8 2.2 1.8 6.4 2 12.2c.2 5.6 4.9 9.6 10.6 9.4 5.9-.2 9.8-4.6 9.4-10C21.6 6.2 17.4 2.4 11 3.2', 'ring');
+    ring.setAttribute('preserveAspectRatio', 'none');
+    return h('span', { class: 'marks ' + (cls || ''), 'aria-label': text + ' marks' }, ring, h('span', {}, text));
+  }
+
+  // SQL colouring, built as text nodes (never innerHTML).
+  var KW = /^(ADD|AFTER|ALL|ALTER|AND|AS|ASC|BEFORE|BEGIN|BETWEEN|BY|CALL|CASE|CHECK|CLOSE|COMMIT|CONTINUE|CREATE|CURSOR|DATA|DATABASE|DECLARE|DEFAULT|DELETE|DELIMITER|DESC|DETERMINISTIC|DISTINCT|DO|DROP|EACH|ELSE|ELSEIF|END|EXCEPT|EXISTS|EXIT|FETCH|FOR|FOREIGN|FOUND|FROM|FUNCTION|GRANT|GROUP|HANDLER|HAVING|IDENTIFIED|IF|IN|INDEX|INNER|INOUT|INSERT|INTERSECT|INTO|IS|ITERATE|JOIN|KEY|LEAVE|LEFT|LIKE|LIMIT|LOOP|NEW|NOT|NULL|OLD|ON|OPEN|OPTION|OR|ORDER|OUT|OUTER|PRIMARY|PROCEDURE|READS|REFERENCES|REPEAT|REPLACE|RETURN|RETURNS|REVOKE|RIGHT|ROLLBACK|ROW|SAVEPOINT|SELECT|SET|SHOW|SIGNAL|SQL|SQLEXCEPTION|SQLSTATE|SQLWARNING|START|TABLE|THEN|TO|TRANSACTION|TRIGGER|UNION|UNIQUE|UNTIL|UPDATE|USE|USER|VALUES|VIEW|WHEN|WHERE|WHILE|WITH)$/i;
+  var TY = /^(INT|INTEGER|BIGINT|SMALLINT|TINYINT|DECIMAL|NUMERIC|FLOAT|DOUBLE|VARCHAR|CHAR|TEXT|DATE|DATETIME|TIMESTAMP|TIME|BOOLEAN|BOOL)$/i;
+  function sqlInto(el, src) {
+    var re = /(--[^\n]*)|('(?:[^'\\\n]|\\.|'')*'?|"(?:[^"\\\n]|\\.)*"?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z_0-9]*)/g, last = 0, m, cls;
+    el.textContent = '';
+    while ((m = re.exec(src))) {
+      if (m.index > last) el.appendChild(document.createTextNode(src.slice(last, m.index)));
+      cls = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'n' : KW.test(m[4]) ? 'k' : TY.test(m[4]) ? 't' : '';
+      el.appendChild(cls ? h('span', { class: 'sql-' + cls }, m[0]) : document.createTextNode(m[0]));
+      last = re.lastIndex;
+    }
+    if (last < src.length) el.appendChild(document.createTextNode(src.slice(last)));
+    return el;
+  }
+  function sqlPre(src) { return sqlInto(h('pre', { class: 'sql' }), src); }
+
+  // A small SQL editor: line numbers and colouring behind a plain textarea (the textarea's own text is transparent).
+  function editor(o) {
+    var ta = h('textarea', { spellcheck: 'false', wrap: 'off', autocapitalize: 'off', autocomplete: 'off', placeholder: o.placeholder || '', 'aria-label': 'Your SQL' });
+    var hl = h('pre', { class: 'ed-hl', 'aria-hidden': 'true' }), nums = h('div', { class: 'ed-nums', 'aria-hidden': 'true' });
+    var box = h('div', { class: 'ed' + (o.short ? ' short' : '') }, nums, h('div', { class: 'ed-body' }, hl, ta));
+    ta.value = o.value || '';
+    function paint() {
+      sqlInto(hl, ta.value + '\n');   // the extra newline keeps a last empty line as tall as the textarea's
+      for (var n = ta.value.split('\n').length, s = '', i = 1; i <= n; i++) s += i + '\n';
+      nums.textContent = s;
+    }
+    function changed() { paint(); if (o.oninput) o.oninput(ta.value); }
+    ta.addEventListener('input', changed);
+    ta.addEventListener('scroll', function () { hl.scrollTop = ta.scrollTop; hl.scrollLeft = ta.scrollLeft; nums.scrollTop = ta.scrollTop; });
+    ta.addEventListener('keydown', function (e) { if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); changed(); } });
+    paint();
+    box.ta = ta;
+    return box;
+  }
+
+  // MySQL prints results as tab-separated lines. Pad the columns so they line up, and mark the lines that differ from `expected`.
+  function outPre(text, expected) {
+    var raw = text.split('\n'), exp = expected == null ? null : expected.split('\n'), w = [], pre = h('pre', { class: 'out' });
+    var rows = raw.map(function (l) { return l.split('\t'); });
+    rows.forEach(function (r) { if (r.length > 1) r.forEach(function (c, i) { w[i] = Math.max(w[i] || 0, c.length); }); });
+    if (!text) { pre.appendChild(h('span', { class: exp && expected ? 'diffline' : '' }, '(no rows)')); return pre; }
+    rows.forEach(function (r, i) {
+      var line = r.map(function (c, j) { return j < r.length - 1 ? c + new Array(w[j] - c.length + 3).join(' ') : c; }).join('');
+      pre.appendChild(h('span', { class: exp && raw[i] !== exp[i] ? 'diffline' : '' }, line || ' '));
+    });
+    if (exp && exp.length > raw.length) pre.appendChild(h('span', { class: 'diffline' }, '(' + plural(exp.length - raw.length, 'more line') + ' expected)'));
+    return pre;
+  }
+
+  function top(width) {   // remaining arguments go on the right of the bar
+    var right = h('div', { class: 'top-r' });
+    for (var i = 1; i < arguments.length; i++) if (arguments[i]) right.appendChild(arguments[i]);
+    return h('header', { class: 'top' }, h('div', { class: 'top-in ' + (width || '') },
+      h('button', { class: 'brand', onclick: function () { if (USER) home(); } }, 'DBMS ST2 practice'), right));
+  }
+  function homeBtn() { return h('button', { class: 'btn small', onclick: home }, 'Home'); }
+
+  // Facts from the official ST2 notice (CUIET/CSE/ACAD/2026/391).
+  function examDays() {
+    var t = new Date(); t.setHours(0, 0, 0, 0);
+    var d = Math.round((new Date(2026, 11, 5) - t) / 864e5);
+    return d > 1 ? d + ' days left' : d === 1 ? 'Tomorrow' : d === 0 ? 'Today' : '';
+  }
+  function paperHead() {
+    var d = examDays();
+    return h('div', { class: 'phead has-mg' },
+      d ? h('span', { class: 'mg note' }, d) : null,
+      h('div', { class: 'faded' }, '24CSE0209, B.E. CSE, 3rd semester'),
+      h('h1', {}, 'Database Management System'),
+      h('div', { class: 'phead-sub' }, 'ST2 on Saturday, 5 December 2026, on TestPad'),
+      h('div', { class: 'phead-row' }, h('span', {}, 'Time: 60 minutes'), h('span', {}, 'Max. marks: 25')));
+  }
+  // The notice PDF opens inside the app (no navigation away).
+  function showNotice() {
+    var box = h('div', { class: 'overlay' },
+      h('div', { class: 'overlay-h' }, h('span', {}, 'Official ST2 notice'), h('button', { class: 'btn small primary', onclick: function () { box.remove(); } }, 'Close')),
+      h('iframe', { src: 'st2-notice.pdf', title: 'Official ST2 notice' }));
+    document.body.appendChild(box);
+    box.querySelector('button').focus();
+  }
 
   // Topics follow the course handout (CHO) lecture order.
   TOPICS.forEach(function (t, i) { t._i = i; });
@@ -137,22 +232,21 @@
     if (!list.length && again) list = shuffle(pool).slice(0, n);
     return list.sort(function (a, b) { return a.l - b.l; });
   }
+  function startTopic(t) { quiz(pick(t.questions, ROUND, true), t.title, function () { return pick(t.questions, ROUND); }); }
 
-  function bar(pct, cls) { var b = h('div', { class: 'bar ' + (cls || '') }, h('i')); b.firstChild.style.width = Math.min(100, pct) + '%'; return b; }
-
-  // Official ST2 notice, shown inside the app in an overlay (no navigation away).
-  function examDays() {
-    var t = new Date(); t.setHours(0, 0, 0, 0);
-    var d = Math.round((new Date(2026, 11, 5) - t) / 864e5);
-    return d > 1 ? d + ' days left' : d === 1 ? 'tomorrow' : d === 0 ? 'today' : 'done';
-  }
-  function showNotice() {
-    var box = h('div', { style: 'position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column' },
-      h('div', { class: 'row', style: 'padding:10px 16px' },
-        h('b', { class: 'grow' }, 'Official ST2 notice'),
-        h('button', { class: 'primary', onclick: function () { box.remove(); } }, 'Close')),
-      h('iframe', { src: 'st2-notice.pdf', title: 'Official ST2 notice', style: 'flex:1;width:100%;border:0;background:#fff' }));
-    document.body.appendChild(box);
+  // ---- Screens ----
+  function chooseUser() {
+    onKey = null; atHome = false;
+    var list = h('div', { class: 'who-list' });
+    USERS.forEach(function (u) {
+      var d = read(u), n = 0, k;
+      for (k in d.q) if (d.q[k].ok) n++;
+      list.appendChild(h('button', { class: 'who', onclick: function () { setUser(u); } }, h('span', { class: 'who-n' }, u), h('span', { class: 'faded' }, n + ' solved')));
+    });
+    show(top('w-narrow'), h('main', { class: 'sheet narrow' }, paperHead(),
+      h('h2', { class: 'sub-h' }, 'Who is practising?'), list,
+      h('p', { class: 'faded', style: 'margin-top:14px;font-size:14.5px' }, 'Each person has their own progress.')));
+    list.querySelector('button').focus();
   }
 
   function home() {
@@ -163,80 +257,80 @@
     var pool = [].concat.apply([], list.map(function (t) { return t.questions; }));
     function setTab(v) { try { localStorage.setItem('dbms-tab', v); } catch (e) {} home(); }
     var next = list.filter(function (t) { return doneCount(t) < t.questions.length; })[0] || list[0];
-    var wrong = wrongList(), tc = todayCount();
-    var solved = ALL.filter(function (q) { return st(q) && st(q).ok; }).length;
-    show(
-      h('div', { class: 'row' }, h('h1', { class: 'grow' }, 'DBMS CE2 Practice'),
-        h('button', { class: 'small', onclick: showNotice }, 'Exam notice · ' + examDays()),
-        h('button', { class: 'small', onclick: chooseUser }, USER + ' (switch)')),
-      h('div', { class: 'mute small', id: 'sync' }, syncMsg),
-      h('div', { class: 'mute' }, 'Small rounds of ' + ROUND + '. One question at a time. Answers explained simply.'),
-      h('div', { class: 'stats' },
-        h('div', { class: 'stat' }, h('b', {}, tc + ' / ' + GOAL), h('span', { class: 'mute small' }, 'today')),
-        h('div', { class: 'stat' }, h('b', {}, streak()), h('span', { class: 'mute small' }, 'day streak')),
-        h('div', { class: 'stat' }, h('b', {}, solved + ' / ' + ALL.length), h('span', { class: 'mute small' }, 'solved'))),
-      h('div', { class: 'card' },
-        h('h2', {}, tc ? 'Keep going' : 'Start with a short round'),
-        h('div', { class: 'mute small', style: 'margin-bottom:12px' }, left(pool)
-          ? 'Next up: ' + next.title + '. ' + left(pool) + ' unsolved question' + (left(pool) > 1 ? 's' : '') + ' left in this tab.'
-          : 'You have solved every question in this tab. Rounds from here are repeats until new topics are added.'),
-        h('button', { class: 'primary big', id: 'go', onclick: function () { startTopic(next); } }, left(pool) ? 'Start next round' : 'Repeat round'),
-        bar(tc / GOAL * 100, 'good')),
-      wrong.length ? h('div', { class: 'card' },
-        h('div', { class: 'row' },
-          h('div', { class: 'grow' }, h('h2', {}, 'Fix my mistakes'), h('div', { class: 'mute small' }, wrong.length + ' question' + (wrong.length > 1 ? 's' : '') + ' to retry')),
-          h('button', { onclick: function () { quiz(shuffle(wrong).slice(0, ROUND), 'Mistakes', function () { return shuffle(wrongList()).slice(0, ROUND); }); } }, 'Retry'))) : null,
-      TP ? h('div', { class: 'card' },
-        h('div', { class: 'row' },
-          h('div', { class: 'grow' }, h('h2', {}, 'TestPad practice set'),
-            h('div', { class: 'mute small' }, TP.questions.length + ' SQL questions given for practice. Real MySQL, 1 visible and 5 hidden test cases each. ' + tpPassed() + ' / ' + TP.questions.length + ' solved.')),
-          h('button', { class: 'primary', onclick: tpList }, 'Open'))) : null,
-      window.SETUP_SQL ? h('div', { class: 'card' },
-        h('div', { class: 'row' },
-          h('div', { class: 'grow' }, h('h2', {}, 'Practice tables for MySQL'), h('div', { class: 'mute small' }, 'Coding questions use these tables. Run this once in MySQL so you can test your answers for real.')),
-          h('button', { onclick: function (e) { var b = e.target; navigator.clipboard.writeText(window.SETUP_SQL).then(function () { b.textContent = 'Copied'; }, function () { prompt('Copy this SQL:', window.SETUP_SQL); }); } }, 'Copy SQL'))) : null,
-      h('div', { class: 'row', style: 'margin-top:26px' },
-        h('button', { class: tab === 'cho' ? 'primary' : '', onclick: function () { setTab('cho'); } }, 'Full CE2 syllabus (CHO)'),
-        h('button', { class: tab === 'vid' ? 'primary' : '', onclick: function () { setTab('vid'); } }, 'My videos')),
-      h('div', { class: 'mute small', style: 'margin-top:8px' }, tab === 'vid'
-        ? 'Only the topics from the videos you have watched, in the order you watched them.'
-        : 'Every CE2 lecture (CHO Lectures 14 to 26), MCQ and coding.'),
-      h('div', {}, list.map(function (t) {
-        var d = doneCount(t), n = t.questions.length;
-        return h('div', { class: 'card' },
-          h('div', { class: 'row' },
-            h('div', { class: 'grow' },
-              h('span', { class: 'chip' }, tab === 'vid' ? 'Video ' + t.vid : 'CHO Lect ' + t.lect),
-              h('h2', { style: 'margin-top:6px' }, t.title),
-              h('div', { class: 'mute small' }, t.sub),
-              h('div', { class: 'mute small' }, d + ' / ' + n + ' solved' + (d === n ? ' (done)' : ''))),
-            h('button', { onclick: function () { startTopic(t); } }, d === n ? 'Repeat (all solved)' : d ? 'Continue' : 'Start')),
-          bar(d / n * 100, d === n ? 'good' : ''));
-      }).reduce(function (f, el) { f.appendChild(el); return f; }, document.createDocumentFragment())),
-      h('div', { class: 'row' },
-        h('button', { class: 'link small', onclick: backup }, 'Back up my progress'),
-        h('button', { class: 'link small', onclick: restore }, 'Restore from backup'),
-        h('button', { class: 'link small', onclick: function () { if (confirm('Clear all progress for ' + USER + '?')) { S = { q: {}, days: {} }; synced = true; save(); home(); } } }, 'Reset progress'))
-    );
-    var go = document.getElementById('go'); if (go) go.focus();
-  }
+    var wrong = wrongList(), tc = todayCount(), days = streak(), todo = left(pool);
 
-  function startTopic(t) { quiz(pick(t.questions, ROUND, true), t.title, function () { return pick(t.questions, ROUND); }); }
+    var secA = h('section', { class: 'sec has-mg' },
+      h('span', { class: 'mg letter' }, 'A'),
+      h('div', { class: 'sec-h' }, h('h2', {}, 'Multiple choice questions'), h('span', { class: 'scheme' }, '10 × 1 = 10 marks')),
+      h('p', { class: 'lead' }, todo
+        ? 'Next up: ' + next.title + '. A round is ' + ROUND + ' questions, one at a time, with every answer explained.'
+        : 'Every question in this list is solved. Rounds from here repeat them until new topics are added.'),
+      h('div', { class: 'acts' },
+        h('button', { class: 'btn primary', id: 'go', onclick: function () { startTopic(next); } }, todo ? 'Start next round' : 'Repeat a round'),
+        wrong.length ? h('button', { class: 'btn', onclick: function () { quiz(shuffle(wrong).slice(0, ROUND), 'Mistakes', function () { return shuffle(wrongList()).slice(0, ROUND); }); } }, 'Fix ' + plural(wrong.length, 'mistake')) : null),
+      h('div', { class: 'today' }, h('span', {}, 'Today: ' + tc + ' of ' + GOAL + ' questions'), bar(tc / GOAL * 100, tc >= GOAL ? 'full' : ''),
+        h('span', { class: 'faded' }, days > 1 ? days + '-day streak' : days === 1 ? 'First day of a streak' : 'No streak yet')));
+
+    var nTP = TP ? TP.questions.length : 0, doneTP = TP ? tpPassed() : 0;
+    var secB = TP ? h('section', { class: 'sec has-mg' },
+      h('span', { class: 'mg letter' }, 'B'),
+      h('div', { class: 'sec-h' }, h('h2', {}, 'SQL queries'), h('span', { class: 'scheme' }, '5 × 3 = 15 marks')),
+      h('p', { class: 'lead' }, 'The ' + nTP + ' practice questions from TestPad. Your code runs on real MySQL against six test cases: one shown, five hidden.'),
+      h('div', { class: 'acts' }, h('button', { class: 'btn primary', onclick: tpList }, 'Open the practice set')),
+      h('div', { class: 'today' }, h('span', {}, doneTP + ' of ' + nTP + ' solved'), bar(doneTP / nTP * 100, doneTP === nTP ? 'full' : ''))) : null;
+
+    var rows = h('div', { class: 'syl' }), lastKey = null;
+    rows.appendChild(h('div', { class: 'syl-r head has-mg' }, h('span', { class: 'mg lbl' }, tab === 'vid' ? 'Video' : 'Lect'), h('span', {}, 'Topic'), h('span', {}, 'Solved'), h('span', {})));
+    list.forEach(function (t) {
+      var d = doneCount(t), n = t.questions.length, key = tab === 'vid' ? t.vid : t.lect;
+      rows.appendChild(h('div', { class: 'syl-r has-mg' },
+        key !== lastKey ? h('span', { class: 'mg num' }, key) : null,
+        h('div', { class: 'syl-t' }, h('div', { class: 'syl-title' }, t.title), h('div', { class: 'ui faded' }, t.sub)),
+        h('div', { class: 'syl-n' }, h('span', {}, d + ' / ' + n, d === n ? tick() : null), bar(d / n * 100, d === n ? 'full' : '')),
+        h('button', { class: 'btn small', 'aria-label': (d === n ? 'Repeat ' : d ? 'Continue ' : 'Start ') + t.title, onclick: function () { startTopic(t); } }, d === n ? 'Repeat' : d ? 'Continue' : 'Start')));
+      lastKey = key;
+    });
+    rows.appendChild(h('div', { class: 'syl-r total' }, h('span', {}, 'Total'), h('span', {}, (pool.length - todo) + ' / ' + pool.length), h('span', {})));
+
+    show(
+      top('',
+        h('span', { class: 'sync faded', id: 'sync', role: 'status' }, syncMsg),
+        h('button', { class: 'btn small', onclick: showNotice }, 'Exam notice'),
+        h('button', { class: 'btn small', onclick: chooseUser }, USER + ' (switch)')),
+      h('main', { class: 'sheet' },
+        paperHead(), secA, secB,
+        h('div', { class: 'syl-h' }, h('h2', {}, 'Syllabus'),
+          h('div', { class: 'seg' },
+            h('button', { class: tab === 'cho' ? 'on' : '', 'aria-pressed': String(tab === 'cho'), onclick: function () { setTab('cho'); } }, 'Full syllabus'),
+            h('button', { class: tab === 'vid' ? 'on' : '', 'aria-pressed': String(tab === 'vid'), onclick: function () { setTab('vid'); } }, 'My videos'))),
+        h('p', { class: 'syl-note faded' }, tab === 'vid'
+          ? 'Only the topics from the videos you have watched, in the order you watched them.'
+          : 'Every ST2 lecture from the course handout, Lectures 14 to 26. ',
+          tab !== 'vid' && window.SETUP_SQL ? h('span', {}, 'The coding sets use three small tables: ', h('button', { class: 'btn link', onclick: copyTables }, 'copy them for MySQL Workbench'), '.') : null),
+        rows,
+        h('footer', { class: 'foot' },
+          h('button', { onclick: backup }, 'Back up my progress'),
+          h('button', { onclick: restore }, 'Restore from a backup'),
+          h('button', { onclick: function () { if (confirm('Clear all progress for ' + USER + '?')) { S = { q: {}, days: {} }; synced = true; save(); home(); } } }, 'Reset my progress'))));
+    var go = document.getElementById('go'); if (go) go.focus({ preventScroll: true });
+  }
+  function copyTables(e) {
+    var b = e.currentTarget, sql = window.SETUP_SQL;
+    (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(sql) : Promise.reject())
+      .then(function () { b.textContent = 'copied'; }, function () { prompt('Copy this SQL:', sql); });
+  }
 
   function explainBox(q, kind) {
-    var title = q.sol ? 'Model solution' : kind === 'ok' ? 'Correct' : kind === 'skip' ? 'No problem. Here is how it works:' : 'Not quite. Here is the easy way to see it:';
-    var body = q.w.length > 1
-      ? h('ol', {}, q.w.map(function (s) { return h('li', {}, s); }).reduce(function (f, el) { f.appendChild(el); return f; }, document.createDocumentFragment()))
-      : h('p', {}, q.w[0]);
-    return h('div', { class: 'explain ' + (q.sol ? '' : kind === 'ok' ? 'ok' : 'no') },
+    var title = q.sol ? 'Model solution' : kind === 'ok' ? 'Correct' : kind === 'skip' ? 'Here is how it works' : 'Not quite. Here is the easy way to see it';
+    var body = q.w.length > 1 ? h('ol', {}, frag(q.w.map(function (s) { return h('li', {}, s); }))) : h('p', {}, q.w[0]);
+    return h('div', { class: 'fb ' + (q.sol ? '' : kind === 'ok' ? 'ok' : 'no') },
       h('h3', {}, title),
-      q.sol ? h('pre', {}, q.sol) : kind !== 'ok' ? h('p', {}, h('b', {}, 'Answer: '), q.o[0]) : null,
+      q.sol ? sqlPre(q.sol) : kind !== 'ok' ? h('p', {}, h('b', {}, 'Answer: '), q.o[0]) : null,
       body,
-      q.tip ? h('div', { class: 'tip' }, 'Remember: ' + q.tip) : null);
+      q.tip ? h('p', { class: 'tip' }, h('mark', {}, 'Remember: ' + q.tip)) : null);
   }
-
   function tableEl(t) {
-    var tb = h('table', {}), tr = h('tr', {});
+    var tb = h('table', { class: 'data' }), tr = h('tr', {});
     t.h.forEach(function (c) { tr.appendChild(h('th', {}, c)); }); tb.appendChild(tr);
     t.r.forEach(function (r) { var x = h('tr', {}); r.forEach(function (c) { x.appendChild(h('td', {}, c)); }); tb.appendChild(x); });
     return tb;
@@ -248,90 +342,89 @@
     var i = 0, res = [];
     function render() {
       var q = list[i], opts = shuffle(q.o || []), answered = false, btns = [];
-      var dots = h('div', { class: 'dots' });
+      var dots = h('div', { class: 'dots', role: 'img', 'aria-label': 'Question ' + (i + 1) + ' of ' + list.length });
       list.forEach(function (_, k) { dots.appendChild(h('i', { class: k < i ? (res[k] ? 'ok' : 'no') : k === i ? 'now' : '' })); });
-      var after = h('div', {});
+      var after = h('div', {}), qmark = h('div', {});
       function answer(choice) {
         if (answered) return; answered = true;
         var ok = q.sol ? choice === true : choice === q.o[0];
         btns.forEach(function (b) {
           b.disabled = true;
-          if (b._v === q.o[0]) b.classList.add('right');
-          else if (b._v === choice) b.classList.add('wrong');
+          if (b._v === choice) b.classList.add('picked');
+          if (b._v === q.o[0]) { b.classList.add('right'); b.lastChild.appendChild(tick(true)); }
+          else if (b._v === choice) { b.classList.add('wrong'); b.lastChild.appendChild(cross(true)); }
         });
         skip.remove();
+        qmark.appendChild(ok ? tick(true) : cross(true));   // the examiner's mark, in the margin
         res[i] = ok;
         var prev = S.q[q.id] || { n: 0 };
         S.q[q.id] = { n: prev.n + 1, ok: ok };
         var dk = dayKey(new Date()); S.days[dk] = (S.days[dk] || 0) + 1; save();
-        var last = i === list.length - 1;
-        var nb = h('button', { class: 'primary big', onclick: next }, last ? 'See results' : 'Next question');
+        var nb = h('button', { class: 'btn primary', onclick: next }, i === list.length - 1 ? 'See results' : 'Next question');
         if (!q.sol) after.appendChild(explainBox(q, ok ? 'ok' : choice == null ? 'skip' : 'no'));
         after.appendChild(nb); nb.focus();
         dots.children[i].className = ok ? 'ok' : 'no';
       }
       function next() { i++; if (i < list.length) render(); else results(); }
-      var skip = h('button', { class: 'link', onclick: function () { answer(null); } }, "I'm not sure, show me how");
-      var optWrap = h('div', {});
+      var skip = h('button', { class: 'btn link skip', onclick: function () { answer(null); } }, "I'm not sure, show me how");
+      var optWrap = h('div', { class: 'opts' });
       opts.forEach(function (o, k) {
-        var b = h('button', { class: 'opt', onclick: function () { answer(o); } }, h('span', { class: 'k' }, k + 1), h('span', {}, o));
+        var b = h('button', { class: 'opt', onclick: function () { answer(o); } }, h('span', { class: 'bub' }, 'ABCD'.charAt(k)), h('span', { class: 'opt-t' }, o), h('span', { class: 'opt-m' }));
         b._v = o; btns.push(b); optWrap.appendChild(b);
       });
-      onKey = q.sol ? null : function (e) {
-        if (!answered && e.key >= '1' && e.key <= String(opts.length)) answer(opts[+e.key - 1]);
+      onKey = q.sol ? null : function (e) {   // answer with A to D or 1 to 4
+        if (answered || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+        var k = '1234'.indexOf(e.key); if (k < 0) k = 'abcd'.indexOf(e.key.toLowerCase());
+        if (k >= 0 && k < opts.length) answer(opts[k]);
       };
       var codeUI = null;
       if (q.sol) {   // write the code, reveal the model solution, then mark yourself
-        var marks = h('div', { class: 'row', style: 'margin-bottom:12px' },
-          h('button', { class: 'primary grow', onclick: function () { marks.remove(); answer(true); } }, 'I got it right'),
-          h('button', { class: 'grow', onclick: function () { marks.remove(); answer(false); } }, 'I missed something'));
-        var reveal = h('button', { class: 'primary big', onclick: function () {
+        var selfMark = h('div', { class: 'acts' },
+          h('button', { class: 'btn primary', onclick: function () { selfMark.remove(); answer(true); } }, 'I got it right'),
+          h('button', { class: 'btn', onclick: function () { selfMark.remove(); answer(false); } }, 'I missed something'));
+        var reveal = h('button', { class: 'btn primary', onclick: function () {
           reveal.remove(); after.appendChild(explainBox(q, 'ok'));
-          after.appendChild(h('div', { class: 'mute small', style: 'margin-bottom:8px' }, 'Compare with your code line by line, then mark yourself honestly.'));
-          after.appendChild(marks);
-        } }, 'Show solution');
-        codeUI = h('div', {}, h('textarea', { rows: 9, spellcheck: 'false', placeholder: 'Write your SQL here first (or in MySQL), then compare with the solution.' }), reveal);
+          after.appendChild(h('p', { class: 'faded', style: 'margin:0 0 12px;font-size:14.5px' }, 'Compare with your code line by line, then mark yourself honestly.'));
+          after.appendChild(selfMark);
+        } }, 'Show the solution');
+        codeUI = h('div', {}, editor({ short: true, placeholder: 'Write your SQL here first (or in MySQL), then compare with the solution.' }), h('div', { class: 'acts', style: 'margin-top:12px' }, reveal));
       }
       show(
-        h('div', { class: 'row' },
-          h('button', { class: 'link small', onclick: home }, 'Home'),
-          h('div', { class: 'grow' }),
-          h('span', { class: 'chip' }, q.sol ? 'Coding · 3 marks' : ['', 'Easy', 'Medium', 'Tricky'][q.l]),
-          h('span', { class: 'mute small' }, (i + 1) + ' of ' + list.length)),
-        dots,
-        h('div', { class: 'mute small' }, 'CHO Lect ' + q.topic.lect + ' · ' + q.topic.title),
-        h('div', { class: 'q' }, q.q),
-        q.t ? tableEl(q.t) : null,
-        q.sol ? codeUI : optWrap, q.sol ? null : skip, after);
+        top('w-narrow', homeBtn()),
+        h('main', { class: 'sheet narrow' },
+          dots,
+          h('div', { class: 'qmeta faded' }, h('span', {}, 'Lect ' + q.topic.lect + ', ' + q.topic.title), h('span', {}, q.sol ? 'Coding, 3 marks' : ['', 'Easy', 'Medium', 'Tricky'][q.l] + ', 1 mark')),
+          h('div', { class: 'has-mg' },
+            h('div', { class: 'mg qno' }, h('b', {}, 'Q' + (i + 1)), h('span', {}, 'of ' + list.length), qmark),
+            h('div', { class: 'q' }, q.q),
+            q.t ? tableEl(q.t) : null,
+            q.sol ? codeUI : optWrap, q.sol ? null : skip, after)));
     }
     function results() {
       onKey = null;
       var right = res.filter(Boolean).length, n = list.length, tc = todayCount();
-      var msg = right === n ? 'Perfect round.' : right >= n - 1 ? 'Nearly perfect.' : right >= n / 2 ? 'Good work. The missed ones will come back later.' : 'That is fine. Read the explanations below, they will come back later.';
+      var title = right === n ? 'Perfect round' : right >= n - 1 ? 'Nearly perfect' : right >= n / 2 ? 'Good work' : 'Round done';
+      var msg = right === n ? 'Every answer was right.' : right >= n / 2 ? 'The ones you missed will come back in later rounds.' : 'That is fine. Read the explanations below; these questions will come back in later rounds.';
       var missed = list.filter(function (_, k) { return !res[k]; });
       var nextList = more ? more() : [];
-      var nb = nextList.length ? h('button', { class: 'primary big', onclick: function () { quiz(nextList, label, more); } }, 'Next ' + nextList.length + ' question' + (nextList.length > 1 ? 's' : '')) : null;
-      var missWrap = h('div', {});
-      missed.forEach(function (q) {
-        missWrap.appendChild(h('div', { class: 'miss' }, h('div', { class: 'mq' }, q.q), q.t ? tableEl(q.t) : null, explainBox(q, 'no')));
-      });
+      var nb = nextList.length ? h('button', { class: 'btn primary', onclick: function () { quiz(nextList, label, more); } }, 'Next ' + plural(nextList.length, 'question')) : null;
       show(
-        h('div', { class: 'card', style: 'text-align:center' },
-          h('div', { class: 'mute' }, label),
-          h('div', { class: 'score' }, right + ' / ' + n),
-          h('div', {}, msg),
-          more && !nextList.length ? h('div', { style: 'margin-top:8px' }, h('b', {}, 'Nothing unsolved left here. Go Home for the next topic.')) : null,
-          h('div', { class: 'mute small', style: 'margin-top:10px' }, 'Today: ' + tc + ' / ' + GOAL + (tc >= GOAL ? '. Daily goal done.' : '')),
-          bar(tc / GOAL * 100, 'good')),
-        nb,
-        h('button', { class: 'big', style: 'margin-top:10px', onclick: home }, 'Home'),
-        missed.length ? h('div', { class: 'card' }, h('h2', {}, 'What you missed'), missWrap) : null);
-      (nb || app.querySelector('button')).focus();
+        top('w-narrow', homeBtn()),
+        h('main', { class: 'sheet narrow' },
+          h('div', { class: 'res-h' }, h('div', {}, h('div', { class: 'faded' }, label), h('h1', {}, title)), marks(right + '/' + n, 'big')),
+          h('p', { class: 'lead' }, msg + (more && !nextList.length ? ' Nothing unsolved is left here, so go Home for the next topic.' : '')),
+          h('div', { class: 'acts' }, nb, h('button', { class: 'btn', onclick: home }, 'Home')),
+          h('div', { class: 'today' }, h('span', {}, 'Today: ' + tc + ' of ' + GOAL + ' questions'), bar(tc / GOAL * 100, tc >= GOAL ? 'full' : ''), tc >= GOAL ? h('span', { class: 'faded' }, 'Daily goal done') : null),
+          missed.length ? h('h2', { class: 'miss-h' }, 'What you missed') : null,
+          frag(missed.map(function (q) {
+            return h('div', { class: 'miss has-mg' }, h('span', { class: 'mg' }, cross()), h('div', { class: 'q' }, q.q), q.t ? tableEl(q.t) : null, explainBox(q, 'no'));
+          }))));
+      (nb || app.querySelector('.acts button')).focus({ preventScroll: true });
     }
     render();
   }
-
   document.addEventListener('keydown', function (e) { if (onKey) onKey(e); });
+
   // ---- TestPad practice set: answers run on real MySQL through a small relay function ----
   // Each question has 6 test cases: case 1 is shown, 2 to 6 are hidden. Marks only when all 6 pass.
   var TP = window.TESTPAD;
@@ -367,53 +460,60 @@
 
   function tpList() {
     onKey = null; atHome = false;
-    var wrap = h('div', {}), last = '';
+    var wrap = h('div', {}), last = '', done = tpPassed();
     TP.questions.forEach(function (q, i) {
       if (q.topic !== last) {
         last = q.topic;
-        wrap.appendChild(h('h2', { style: 'margin-top:22px' }, q.topic, q.syl ? null : h('span', { class: 'chip', style: 'margin-left:8px' }, 'not in ST2 syllabus')));
+        wrap.appendChild(h('h3', { class: 'grp' }, q.topic, q.syl ? null : tag('not in the ST2 syllabus')));
       }
-      var st = tpState(q);
-      wrap.appendChild(h('button', { class: 'opt', onclick: function () { tpQuestion(i); } },
-        h('span', { class: 'k' }, q.n), h('span', { class: 'grow' }, q.q.length > 110 ? q.q.slice(0, 110) + '...' : q.q),
-        h('span', { class: 'chip' + (st && st.ok ? ' ok' : '') }, st ? (st.ok ? '3 / 3' : '0 / 3') : 'New')));
+      var s = tpState(q);
+      wrap.appendChild(h('button', { class: 'tq has-mg', onclick: function () { tpQuestion(i); } },
+        h('span', { class: 'mg num' }, q.n),
+        h('span', { class: 'tq-t' }, q.q),
+        h('span', { class: 'tq-s' }, s ? marks((s.ok ? 3 : 0) + '/3', s.ok ? '' : 'zero') : h('span', { class: 'faded' }, '3 marks'))));
     });
     show(
-      h('div', { class: 'row' }, h('button', { class: 'link small', onclick: home }, 'Home'), h('div', { class: 'grow' }),
-        h('span', { class: 'mute small' }, tpPassed() + ' / ' + TP.questions.length + ' solved · ' + tpPassed() * 3 + ' marks')),
-      h('h1', {}, 'TestPad practice set'),
-      h('div', { class: 'mute' }, 'The ' + TP.questions.length + ' SQL questions given for practice, 3 marks each. One test case is shown and five are hidden. You get the marks only when all six pass.'),
-      wrap);
+      top('', homeBtn()),
+      h('main', { class: 'sheet' },
+        h('div', { class: 'res-h' },
+          h('div', {}, h('div', { class: 'faded' }, 'Section B, SQL queries'), h('h1', {}, 'TestPad practice set')),
+          done ? marks(String(done * 3), 'big') : null),
+        h('p', { class: 'lead' }, 'The ' + TP.questions.length + ' questions given for practice, 3 marks each. One test case is shown and five are hidden. You get the marks only when all six pass. ' +
+          (done ? done + ' solved so far.' : 'None solved yet.')),
+        wrap));
   }
 
   function tpQuestion(i) {
     onKey = null; atHome = false;
-    var q = TP.questions[i], dkey = 'tp-draft-' + USER + '-' + q.n, st = tpState(q), N = q.norun ? 0 : q.cases.length;
-    var ta = h('textarea', { rows: 14, spellcheck: 'false', placeholder: 'Write your MySQL here' });
-    try { ta.value = localStorage.getItem(dkey) || ''; } catch (e) {}
-    ta.addEventListener('input', function () { try { localStorage.setItem(dkey, ta.value); } catch (e) {} });
-    ta.addEventListener('keydown', function (e) { if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); } });
-
-    var status = h('div', { class: 'small', style: 'margin:8px 0' }, N ? 'Run checks test case 1. Submit checks all ' + N + '.' : '');
-    var chips = h('div', { class: 'cases' }), detail = h('div', {}), extra = h('div', {});
-    var res = [];   // per case: undefined (not run), true, false
-    function drawChips() {
-      chips.innerHTML = '';
-      for (var k = 0; k < N; k++) chips.appendChild(h('span', { class: 'case' + (res[k] === true ? ' ok' : res[k] === false ? ' no' : '') },
-        'Test case ' + (k + 1) + (k ? ' (hidden)' : '') + (res[k] === true ? ': passed' : res[k] === false ? ': failed' : '')));
+    var q = TP.questions[i], dkey = 'tp-draft-' + USER + '-' + q.n, s0 = tpState(q), N = q.norun ? 0 : q.cases.length, draft = '';
+    try { draft = localStorage.getItem(dkey) || ''; } catch (e) {}
+    var ed = editor({ value: draft, placeholder: 'Write your MySQL here', oninput: function (v) { try { localStorage.setItem(dkey, v); } catch (e) {} } });
+    var status = h('p', { class: 'status', role: 'status' }), grid = h('div', { class: 'tgrid' + (N ? '' : ' solo') }), detail = h('div', {}), extra = h('div', {});
+    var res = [], got = s0 && s0.ok ? 3 : null, fresh = false;   // res per case: undefined (not run), true, false
+    function say(text, cls) { status.textContent = text; status.className = 'status ' + (cls || ''); }
+    function drawGrid() {
+      grid.innerHTML = '';
+      for (var k = 0; k < N; k++) {
+        var r = res[k];
+        grid.appendChild(h('div', { class: 'tc' + (r === true ? ' ok' : r === false ? ' no' : ''), role: 'img', 'aria-label': 'Test case ' + (k + 1) + (k ? ', hidden' : ', shown') + (r === true ? ': passed' : r === false ? ': failed' : ': not run') },
+          h('span', { class: 'tc-n' }, 'Case ' + (k + 1)), h('span', { class: 'tc-s' }, k ? 'hidden' : 'shown'),
+          h('span', { class: 'tc-m' }, r === true ? tick(fresh) : r === false ? cross(fresh) : null)));
+      }
+      grid.appendChild(h('div', { class: 'tc total' }, h('span', { class: 'tc-n' }, 'Marks'), h('span', { class: 'tc-s' }, 'out of 3'), h('span', { class: 'tc-m' }, got == null ? null : marks(String(got)))));
     }
-    // the visible test case: what is run, the expected output, and the user's output once there is one
+    // the shown test case: what is run, the expected output, and the user's output once there is one
     function drawDetail(mine, err) {
       if (!N) return;
       var c = q.cases[0];
       detail.innerHTML = '';
-      detail.appendChild(h('div', { class: 'tcbox' },
-        h('b', {}, 'Test case 1'),
-        h('div', { class: 'mute small', style: 'margin:4px 0 8px' }, q.type === 'object' ? 'After your code, this is run on the tables shown in the question:' : 'Your query is run on the tables shown in the question.'),
-        q.type === 'object' ? h('pre', {}, c.check) : null,
-        h('div', { class: 'small' }, h('b', {}, 'Expected output')), h('pre', {}, c.expected || '(no rows)'),
-        mine != null || err ? h('div', { class: 'small' }, h('b', {}, 'Your output')) : null,
-        err ? h('pre', { class: 'bad', style: 'white-space:pre-wrap' }, err) : mine != null ? h('pre', { class: res[0] ? 'good' : 'bad' }, mine || '(no rows)') : null));
+      detail.appendChild(h('div', { class: 'tcd' },
+        h('h3', {}, 'Test case 1'),
+        h('p', { class: 'faded' }, q.type === 'object' ? 'After your code, these statements run on the tables shown in the question:' : 'Your query runs on the tables shown in the question.'),
+        q.type === 'object' ? sqlPre(c.check) : null,
+        h('div', { class: 'cmp' },
+          h('div', {}, h('div', { class: 'cap' }, 'Expected output'), outPre(c.expected)),
+          err ? h('div', {}, h('div', { class: 'cap' }, 'Your output'), h('pre', { class: 'out bad wrap' }, err))
+            : mine != null ? h('div', {}, h('div', { class: 'cap' }, 'Your output'), outPre(mine, c.expected)) : null)));
     }
     function record(ok) {   // once solved, a question stays solved
       var id = 'tp-' + q.n, prev = S.q[id] || { n: 0 };
@@ -421,13 +521,15 @@
       var dk = dayKey(new Date()); S.days[dk] = (S.days[dk] || 0) + 1; save();
     }
     function go(submit) {
-      var code = ta.value.trim();
+      var code = ed.ta.value.trim();
       extra.innerHTML = '';
-      if (!code) { status.textContent = 'Write your answer first.'; return; }
+      if (!code) { say('Write your answer first.', 'bad'); ed.ta.focus(); return; }
       var ks = []; for (var k = 0; k < (submit ? N : 1); k++) ks.push(k);
       var sc = tpScript(q, code, ks);
-      res = []; drawChips(); drawDetail();
-      status.textContent = 'Running on MySQL...';
+      res = []; fresh = false;
+      got = tpState(q) && tpState(q).ok ? 3 : null;   // marks come only from a Submit (or an earlier solve), never from a Run
+      drawGrid(); drawDetail();
+      say('Running on MySQL...');
       runBtn.disabled = subBtn.disabled = true;
       runSql(sc.sql).then(function (d) {
         var sp = tpSplit(d.stdout || ''), err = (d.stderr || '').trim(), errCase = 0, mine = null;
@@ -441,51 +543,51 @@
           res[k] = seg !== undefined && !(err && (errCase === 0 || errCase === k + 1)) && tidy(seg) === q.cases[k].expected;
         });
         if (sp.seg[1] !== undefined) mine = tidy(sp.seg[1]);
-        drawChips(); drawDetail(mine, err && errCase <= 1 ? err : null);
         var pass = res.filter(function (x) { return x === true; }).length;
-        if (!submit) status.textContent = res[0] ? 'Test case 1 passed. Submit to check the hidden test cases.' : err ? 'MySQL error.' : 'Test case 1 failed: your output does not match the expected output.';
-        else {
-          var all = pass === N; record(all);
-          status.textContent = (all ? 'All ' + N + ' test cases passed. Marks: 3 / 3.' : pass + ' of ' + N + ' test cases passed. Marks: 0 / 3.') +
-            (err && errCase > 1 ? ' Your code raised a MySQL error in hidden test case ' + errCase + '.' : '');
-        }
-        status.className = 'small ' + ((submit ? pass === N : res[0]) ? 'goodtxt' : 'badtxt');
+        if (submit) { got = pass === N ? 3 : 0; record(pass === N); }
+        fresh = true; drawGrid(); drawDetail(mine, err && errCase <= 1 ? err : null);
+        if (!submit) say(res[0] ? 'Test case 1 passed. Submit to check the hidden test cases.' : err ? 'MySQL reported an error.' : 'Test case 1 failed: your output does not match the expected output.', res[0] ? 'good' : 'bad');
+        else say((pass === N ? 'All ' + N + ' test cases passed. Marks: 3 out of 3.' : pass + ' of ' + N + ' test cases passed. Marks: 0 out of 3.') +
+          (err && errCase > 1 ? ' Your code raised a MySQL error in hidden test case ' + errCase + '.' : ''), pass === N ? 'good' : 'bad');
         // anything the answer printed by itself (its own SELECT or CALL) is shown, but not checked
-        if (q.type === 'object' && tidy(sp.own)) extra.appendChild(h('div', { class: 'tcbox' }, h('b', {}, 'Output of your own statements (not checked)'), h('pre', {}, tidy(sp.own))));
-      }).catch(function (e) { status.textContent = 'Could not run it: ' + String(e.message || e) + ' Try again in a moment.'; status.className = 'small badtxt'; })
+        if (q.type === 'object' && tidy(sp.own)) extra.appendChild(h('div', { class: 'tcd' }, h('h3', {}, 'Output of your own statements'), h('p', { class: 'faded' }, 'Shown for you, not checked.'), outPre(tidy(sp.own))));
+      }).catch(function (e) { say('Could not run it: ' + String(e.message || e) + ' Try again in a moment.', 'bad'); })
         .then(function () { runBtn.disabled = subBtn.disabled = false; });
     }
-    var runBtn = h('button', { onclick: function () { go(false); } }, 'Run');
-    var subBtn = h('button', { class: 'primary', onclick: function () { go(true); } }, 'Submit');
-    var selfMark = h('div', { class: 'row', style: 'margin-top:10px' },
-      h('button', { class: 'primary grow', onclick: function () { record(true); status.textContent = 'Marked as solved.'; } }, 'I got it right'),
-      h('button', { class: 'grow', onclick: function () { record(false); status.textContent = 'Marked as not solved yet.'; } }, 'I missed something'));
-    var solBtn = h('button', { class: 'link', onclick: function () { extra.innerHTML = ''; extra.appendChild(h('div', { class: 'tcbox' }, h('b', {}, 'Model solution'), h('pre', {}, q.sol), q.norun ? selfMark : null)); } }, 'Show solution');
+    var runBtn = h('button', { class: 'btn', onclick: function () { go(false); } }, 'Run');
+    var subBtn = h('button', { class: 'btn primary', onclick: function () { go(true); } }, 'Submit');
+    function selfMarked(ok) { got = ok ? 3 : 0; record(ok); drawGrid(); say(ok ? 'Marked as solved.' : 'Marked as not solved yet.', ok ? 'good' : 'bad'); }
+    var selfMark = h('div', { class: 'acts', style: 'margin-top:12px' },
+      h('button', { class: 'btn primary', onclick: function () { selfMarked(true); } }, 'I got it right'),
+      h('button', { class: 'btn', onclick: function () { selfMarked(false); } }, 'I missed something'));
+    var solBtn = h('button', { class: 'btn link', onclick: function () {
+      extra.innerHTML = '';
+      extra.appendChild(h('div', { class: 'tcd' }, h('h3', {}, 'Model solution'), h('p', {}), sqlPre(q.sol), q.norun ? selfMark : null));
+    } }, 'Show the solution');
 
     show(
-      h('div', { class: 'row', style: 'margin-bottom:12px' },
-        h('button', { class: 'link small', onclick: tpList }, 'All questions'), h('div', { class: 'grow' }),
-        st ? h('span', { class: 'chip' + (st.ok ? ' ok' : '') }, st.ok ? 'Solved · 3 / 3' : 'Tried · 0 / 3') : null,
-        i > 0 ? h('button', { class: 'small', onclick: function () { tpQuestion(i - 1); } }, 'Previous') : null,
-        i < TP.questions.length - 1 ? h('button', { class: 'small', onclick: function () { tpQuestion(i + 1); } }, 'Next') : null),
-      h('div', { class: 'tp' },
-        h('div', { class: 'pane left' },
-          h('div', { class: 'mute small' }, 'CODING · 3 marks'),
-          h('h2', { style: 'margin:2px 0 10px' }, 'Practice Question ' + q.n),
-          h('div', { class: 'row', style: 'margin-bottom:10px' }, h('span', { class: 'chip' }, q.topic), q.syl ? null : h('span', { class: 'chip' }, 'not in ST2 syllabus')),
-          h('div', { style: 'white-space:pre-line;margin-bottom:14px' }, q.q),
-          h('div', { class: 'mute small', style: 'margin-bottom:6px' }, 'Tables and data (created automatically before your code runs)'),
-          h('pre', { style: 'max-height:46vh;overflow:auto' }, TP.setups[q.setup])),
-        h('div', {},
-          h('div', { class: 'pane' },
-            h('div', { class: 'row', style: 'margin-bottom:8px' }, h('span', { class: 'chip' }, 'MySQL'), h('div', { class: 'grow' }), solBtn),
-            q.norun ? h('div', { class: 'mute small', style: 'margin-bottom:8px' }, 'This one cannot be run here: the MySQL runner does not allow CREATE USER, GRANT or REVOKE. Write it, compare with the solution and mark yourself.') : null,
-            ta,
-            h('div', { class: 'row' }, h('div', { class: 'grow' }), q.norun ? null : runBtn, q.norun ? null : subBtn)),
-          h('div', { class: 'pane', style: 'margin-top:14px' },
-            h('b', {}, N ? 'Test cases' : 'Result'), chips, status, detail, extra))));
-    app.classList.add('wide');
-    drawChips(); drawDetail();
+      top('w-lab',
+        h('span', { class: 'faded', style: 'font-size:14px;margin-right:4px' }, 'Question ' + (i + 1) + ' of ' + TP.questions.length),
+        i > 0 ? h('button', { class: 'btn small', onclick: function () { tpQuestion(i - 1); } }, 'Previous') : null,
+        i < TP.questions.length - 1 ? h('button', { class: 'btn small', onclick: function () { tpQuestion(i + 1); } }, 'Next') : null,
+        h('button', { class: 'btn small', onclick: tpList }, 'All questions')),
+      h('div', { class: 'labbg' }, h('main', { class: 'lab' },
+        h('section', { class: 'pane qpane' },
+          h('div', { class: 'faded', style: 'font-size:14px' }, 'Coding, 3 marks'),
+          h('h1', { class: 'tp-h' }, 'Practice Question ' + q.n),
+          h('div', { class: 'tags' }, tag(q.topic), q.syl ? null : tag('not in the ST2 syllabus')),
+          h('p', { class: 'tp-q' }, q.q),
+          h('h3', {}, 'Tables and data'), h('p', { class: 'faded' }, 'Created automatically before your code runs.'),
+          sqlPre(TP.setups[q.setup])),
+        h('div', { class: 'rcol' },
+          h('section', { class: 'pane' },
+            h('div', { class: 'pane-h' }, h('span', {}, 'MySQL'), solBtn),
+            q.norun ? h('p', { class: 'norun faded' }, 'This one cannot be run here: the MySQL runner does not allow CREATE USER, GRANT or REVOKE. Write it, compare with the solution and mark yourself.') : null,
+            ed,
+            q.norun ? null : h('div', { class: 'pane-f' }, h('span', { class: 'hint' }, 'Run checks test case 1. Submit checks all ' + N + '.'), runBtn, subBtn)),
+          h('section', { class: 'pane' },
+            h('div', { class: 'pane-h' }, h('span', {}, N ? 'Test cases' : 'Self-marked')), grid, status, detail, extra)))));
+    drawGrid(); drawDetail();
   }
 
   if (USER) { S = load(); home(); pull(); } else chooseUser();
