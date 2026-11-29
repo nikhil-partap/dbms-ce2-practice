@@ -1,6 +1,6 @@
 // In every question the FIRST option is the correct one (the app shuffles them).
 TOPICS.push({
-  id: 'txn', lect: 26,
+  id: 'txn', lect: 26, vid: 9,
   title: 'Transactions and ACID Properties',
   sub: 'Atomicity, Consistency, Isolation, Durability; transaction states',
   questions: [
@@ -60,6 +60,27 @@ TOPICS.push({
       w: ["Isolation: concurrency control (locks and similar).", "Atomicity and durability: the recovery system.", "Consistency: mainly the programmer who writes the transaction correctly."] },
     { l: 3, q: "A transaction has already committed. Can it be undone with ROLLBACK?",
       o: ["No, a committed transaction cannot be rolled back", "Yes, at any time", "Yes, within the same session", "Yes, if autocommit is on"],
-      w: ["Commit is final (durability). The only way to reverse its effect is to run a new transaction that does the opposite, called a compensating transaction."] }
+      w: ["Commit is final (durability). The only way to reverse its effect is to run a new transaction that does the opposite, called a compensating transaction."] },
+    { l: 1, q: "In a transaction, what does the operation R(A) do?",
+      o: ["Reads the value of A from the database into the transaction's working memory", "Removes A from the database", "Writes a new value of A to the database", "Rolls back the change to A"],
+      w: ["R stands for read. The transaction fetches the current value of A so it can work with it. Nothing in the database changes."],
+      tip: "R(A) = read A. W(A) = write A." },
+    { l: 1, q: "In a transaction, what does the operation W(A) do?",
+      o: ["Writes the updated value of A back to the database", "Waits for A to be free", "Reads the value of A", "Deletes A"],
+      w: ["W stands for write. The value the transaction has computed is stored in the database, replacing the old one."] },
+    { l: 2, q: "A transaction transfers 500 from account A to account B. Which order of operations is correct?",
+      o: ["R(A), A = A − 500, W(A), R(B), B = B + 500, W(B)", "W(A), R(A), A = A − 500, W(B), R(B), B = B + 500", "R(A), R(B), W(A), W(B), A = A − 500, B = B + 500", "A = A − 500, B = B + 500, R(A), R(B)"],
+      w: ["A value must be read before it can be changed, and written after it has been changed.", "So for each account the pattern is: read, compute, write.", "First A (read, subtract, write), then B (read, add, write)."],
+      tip: "For every data item: read, change, write." },
+    { l: 2, q: "Initially A = 1000 and B = 2000.\nT1: R(A); A = A − 500; W(A); R(B); B = B + 500; W(B)\n\nWhat are the values after T1 finishes?",
+      o: ["A = 500, B = 2500", "A = 1000, B = 2000", "A = 500, B = 2000", "A = 1500, B = 1500"],
+      w: ["R(A) reads 1000. A = 1000 − 500 = 500. W(A) stores A = 500.", "R(B) reads 2000. B = 2000 + 500 = 2500. W(B) stores B = 2500.", "Total before: 3000. Total after: 500 + 2500 = 3000. The money only moved."] },
+    { l: 2, q: "Initially A = 1000.\nT1 has done R(A) and A = A − 500, but has not yet done W(A).\n\nWhat is the value of A in the database right now?",
+      o: ["1000", "500", "0", "1500"],
+      w: ["A = A − 500 happens in the transaction's own working memory.", "The database changes only when W(A) runs.", "So the database still holds 1000."],
+      tip: "A change reaches the database only at the write." },
+    { l: 3, q: "Initially A = 1000 and B = 2000.\nT1: R(A); A = A − 500; W(A); R(B); B = B + 500; W(B)\n\nThe system crashes right after W(A), and nothing is undone. What is A + B in the database?",
+      o: ["2500", "3000", "3500", "2000"],
+      w: ["W(A) has run, so A = 500.", "W(B) has not run, so B is still 2000.", "A + B = 2500. Five hundred has vanished: debited from A and never credited to B.", "This is exactly why a transaction must be all or nothing (atomicity)."] }
   ]
 });
