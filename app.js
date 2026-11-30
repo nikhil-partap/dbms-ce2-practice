@@ -2,19 +2,13 @@
 // MCQ shape:    { l: level 1-3, q: text, o: [options, the FIRST one is correct], w: [explanation steps], tip, t: {h:[], r:[[]]} }
 // Coding shape: { l, q: task, sol: model solution, w: [key points] }   (self-marked)
 (function () {
-  var BASE = 'dbms-practice-v1', USERS = ['Nikhil', 'Divya'], ROUND = 5, GOAL = 15;
+  var BASE = 'dbms-practice-v1', USERS = [], ROUND = 5, GOAL = 15;
   var app = document.getElementById('app');
   var USER = null, S = { q: {}, days: {} };
   var onKey = null;
 
-  // Each user has their own saved progress in this browser.
-  try {
-    var old = localStorage.getItem(BASE);
-    if (old && !localStorage.getItem(BASE + '-Nikhil')) localStorage.setItem(BASE + '-Nikhil', old);
-    localStorage.removeItem(BASE);
-    USER = localStorage.getItem('dbms-user');
-    if (USERS.indexOf(USER) < 0) USER = null;
-  } catch (e) {}
+  // Each profile has its own saved progress in this browser. The profile names come from the server once the PIN is accepted.
+  try { USERS = JSON.parse(localStorage.getItem('dbms-users')) || []; USER = localStorage.getItem('dbms-user') || null; } catch (e) {}
   function read(u) { try { return JSON.parse(localStorage.getItem(BASE + '-' + u)) || { q: {}, days: {} }; } catch (e) { return { q: {}, days: {} }; } }
   function load() { return read(USER); }
   function saveLocal() { try { localStorage.setItem(BASE + '-' + USER, JSON.stringify(S)); } catch (e) {} }
@@ -26,6 +20,7 @@
   var SB_URL = 'https://ufrffnvybzvdxtlmhxbx.supabase.co', SB_KEY = 'sb_publishable_91wbGCc3cmXXRafDWPSLfA_Fsiz04ST';
   // A local preview (localhost) never syncs, so test data cannot overwrite anyone's real progress.
   var SYNC = !!SB_KEY && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  try { if (localStorage.getItem('dbms-sync-local') === '1') SYNC = true; } catch (e) {}   // opt-in, for testing the PIN screen locally
   var synced = false, syncMsg = SYNC ? 'Connecting...' : 'Saved on this device only', pushT = null, atHome = false;
   function setMsg(m) { syncMsg = m; var el = document.getElementById('sync'); if (el) el.textContent = m; }
   function sb(path, opt) {
@@ -44,12 +39,22 @@
     });
     return out;
   }
+  // One shared PIN locks the whole site. The server checks it (see supabase.sql) and only then hands out the profile
+  // names and their progress, so the page and the repo contain no names. The PIN is kept in this browser after the first entry.
+  function getPin() { try { return localStorage.getItem('dbms-gate') || ''; } catch (e) { return ''; } }
+  function rpc(fn, body, opt) { return sb('rpc/' + fn, Object.assign({ method: 'POST', body: JSON.stringify(body) }, opt || {})); }
+  function gotUsers(users) {   // remember the names so the chooser also works offline
+    USERS = Object.keys(users).sort();
+    try { localStorage.setItem('dbms-users', JSON.stringify(USERS)); } catch (e) {}
+  }
   function pull() {
     if (!SYNC || !USER) return;
     var u = USER; setMsg('Syncing...');
-    sb('dbms_progress?select=data&username=eq.' + encodeURIComponent(u)).then(function (rows) {
+    rpc('progress_open', { p_pin: getPin() }).then(function (r) {
+      if (r.status !== 'ok') { try { localStorage.removeItem('dbms-gate'); } catch (e) {} return gate('The PIN saved on this device no longer works. Enter it again.'); }
+      gotUsers(r.users);
       if (USER !== u) return;
-      if (rows && rows[0]) { S = merge(S, rows[0].data); saveLocal(); }
+      if (r.users[u]) { S = merge(S, r.users[u]); saveLocal(); }
       synced = true; push();
       if (atHome) home();
     }).catch(function () { setMsg('Offline. Saved on this device, will sync later.'); });
@@ -58,12 +63,37 @@
     if (!SYNC || !USER) return;
     if (!synced) return pull();   // never upload before merging with what the server has
     clearTimeout(pushT);
-    var u = USER, body = JSON.stringify({ username: u, data: S, updated_at: new Date().toISOString() });
+    var u = USER, body = { p_pin: getPin(), p_user: u, p_data: S };
     pushT = setTimeout(function () {
-      sb('dbms_progress?on_conflict=username', { method: 'POST', body: body, keepalive: true, headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } })
-        .then(function () { if (USER === u) setMsg('Saved online'); })
+      rpc('progress_put', body, { keepalive: true })
+        .then(function (r) { if (USER === u) setMsg(r.status === 'ok' ? 'Saved online' : 'Not saved online. Saved on this device.'); })
         .catch(function () { setMsg('Offline. Saved on this device, will sync later.'); });
     }, 600);
+  }
+  // The PIN screen. If no PIN has been set yet, the first one entered becomes the PIN.
+  function gate(note) {
+    onKey = null; atHome = false;
+    var msg = h('p', { class: 'status' + (note ? ' bad' : ''), role: 'status' }, note || '');
+    function say(t, bad) { msg.textContent = t; msg.className = 'status' + (bad ? ' bad' : ''); }
+    var pin = h('input', { type: 'password', class: 'pin', autocomplete: 'off', maxlength: '64', 'aria-label': 'PIN', placeholder: 'PIN' });
+    var go = h('button', { class: 'btn primary', type: 'submit' }, 'Open');
+    show(top('w-narrow'), h('main', { class: 'sheet narrow' }, paperHead(),
+      h('h2', { class: 'sub-h' }, 'Enter the PIN'),
+      h('form', { class: 'pinform', onsubmit: function (e) {
+        e.preventDefault();
+        if (pin.value.length < 4) return say('The PIN has at least 4 characters.', true);
+        go.disabled = true; say('Checking...');
+        rpc('progress_open', { p_pin: pin.value }).then(function (r) {
+          go.disabled = false;
+          if (r.status !== 'ok') return say('Wrong PIN. After 5 wrong tries the site stays locked for 10 minutes.', true);
+          try { localStorage.setItem('dbms-gate', pin.value); } catch (e2) {}
+          gotUsers(r.users);
+          if (USER && USERS.indexOf(USER) >= 0) { S = merge(load(), r.users[USER]); saveLocal(); synced = true; home(); push(); }
+          else { USER = null; chooseUser(); }
+        }).catch(function () { go.disabled = false; say('Cannot reach the server. Check your connection and try again.', true); });
+      } }, pin, h('div', { class: 'acts' }, go)),
+      msg));
+    pin.focus();
   }
 
   // Backup code: lets you move progress to another browser or device.
@@ -628,5 +658,8 @@
     drawGrid(); drawDetail(); drawNext();
   }
 
-  if (USER) { S = load(); home(); pull(); } else chooseUser();
+  if (!SYNC && !USERS.length) USERS = ['Student 1', 'Student 2'];   // local preview: no server, placeholder profiles
+  if (SYNC && !getPin()) gate();
+  else if (USER) { S = load(); home(); pull(); }
+  else chooseUser();
 })();
