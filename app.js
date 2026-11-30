@@ -5,7 +5,7 @@
   var BASE = 'dbms-practice-v1', USERS = [], ROUND = 5, GOAL = 15;
   var app = document.getElementById('app');
   var USER = null, S = { q: {}, days: {} };
-  var onKey = null;
+  var onKey = null, goBack = null;   // goBack: where Escape leads from the current screen
 
   // Each profile has its own saved progress in this browser. The profile names come from the server once the PIN is accepted.
   try { USERS = JSON.parse(localStorage.getItem('dbms-users')) || []; USER = localStorage.getItem('dbms-user') || null; } catch (e) {}
@@ -73,7 +73,7 @@
   }
   // The PIN screen. If no PIN has been set yet, the first one entered becomes the PIN.
   function gate(note) {
-    onKey = null; atHome = false;
+    onKey = null; atHome = false; goBack = null;
     var msg = h('p', { class: 'status' + (note ? ' bad' : ''), role: 'status' }, note || '');
     function say(t, bad) { msg.textContent = t; msg.className = 'status' + (bad ? ' bad' : ''); }
     var pin = h('input', { type: 'password', class: 'pin', autocomplete: 'off', maxlength: '64', 'aria-label': 'PIN', placeholder: 'PIN' });
@@ -287,7 +287,7 @@
 
   // ---- Screens ----
   function chooseUser() {
-    onKey = null; atHome = false;
+    onKey = null; atHome = false; goBack = USER ? home : null;
     var list = h('div', { class: 'who-list' });
     USERS.forEach(function (u) {
       var d = read(u), n = 0, k;
@@ -300,7 +300,7 @@
   }
 
   function home() {
-    onKey = null; atHome = true;
+    onKey = null; atHome = true; goBack = null;
     // Two views of the same question sets: the CHO lecture order, or the order of the videos watched (topics with a `vid` number).
     var tab = 'cho'; try { tab = localStorage.getItem('dbms-tab') || 'cho'; } catch (e) {}
     var list = tab === 'vid' ? TOPICS.filter(function (t) { return t.vid; }).sort(function (a, b) { return a.vid - b.vid; }) : TOPICS;
@@ -389,7 +389,7 @@
 
   function quiz(list, label, more) {
     if (!list.length) return home();
-    atHome = false;
+    atHome = false; goBack = home;
     var i = 0, res = [];
     function render() {
       var q = list[i], opts = shuffle(q.o || []), answered = false, btns = [];
@@ -474,7 +474,14 @@
     }
     render();
   }
-  document.addEventListener('keydown', function (e) { if (onKey) onKey(e); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {   // Escape goes one screen back: close the notice, else leave the current screen
+      var ov = document.querySelector('.overlay');
+      if (ov) ov.remove(); else if (goBack) goBack();
+      return;
+    }
+    if (onKey) onKey(e);
+  });
 
   // ---- SQL practice: one step-by-step flow. Answers run on real MySQL through a small relay function. ----
   // Steps start with code to complete and climb to exam level. Questions with tp:true are the photographed practice questions
@@ -517,7 +524,7 @@
   }
 
   function tpList() {
-    onKey = null; atHome = false;
+    onKey = null; atHome = false; goBack = home;
     var wrap = h('div', {}), last = '', flow = tpFlow(), done = flow.filter(tpSolved).length, next = tpNext();
     TP.questions.forEach(function (q, i) {
       if (q.stage !== last) { last = q.stage; wrap.appendChild(h('h3', { class: 'grp' }, q.stage)); }
@@ -539,7 +546,7 @@
   }
 
   function tpQuestion(i) {
-    onKey = null; atHome = false;
+    onKey = null; atHome = false; goBack = tpList;
     var q = TP.questions[i], dkey = 'tp-draft-' + USER + '-' + q.n, N = q.norun ? 0 : q.cases.length, draft = null;
     try { draft = localStorage.getItem(dkey); } catch (e) {}
     var ed = editor({ value: draft != null ? draft : (q.start || ''), placeholder: 'Write your MySQL here', oninput: function (v) { try { localStorage.setItem(dkey, v); } catch (e) {} } });
