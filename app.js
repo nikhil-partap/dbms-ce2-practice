@@ -18,8 +18,9 @@
   // Online sync (Supabase). Progress is always saved in this browser first, then copied to the server.
   // SB_KEY is the project's public (publishable/anon) key; it is safe to ship in the page.
   var SB_URL = 'https://ufrffnvybzvdxtlmhxbx.supabase.co', SB_KEY = 'sb_publishable_91wbGCc3cmXXRafDWPSLfA_Fsiz04ST';
-  // A local preview (localhost) never syncs, so test data cannot overwrite anyone's real progress.
-  var SYNC = !!SB_KEY && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  // Only the hosted site (served over https) syncs and asks for the PIN. A local copy, whether on a local server
+  // (http) or opened straight from the file system (file:), has no PIN and keeps progress in the browser only.
+  var SYNC = !!SB_KEY && location.protocol === 'https:' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   try { if (localStorage.getItem('dbms-sync-local') === '1') SYNC = true; } catch (e) {}   // opt-in, for testing the PIN screen locally
   var synced = false, syncMsg = SYNC ? 'Connecting...' : 'Saved on this device only', pushT = null, atHome = false;
   function setMsg(m) { syncMsg = m; var el = document.getElementById('sync'); if (el) el.textContent = m; }

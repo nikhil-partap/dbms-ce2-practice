@@ -16,7 +16,7 @@ python -m http.server 8642
 
 Then open http://localhost:8642 in a browser.
 
-Opening `index.html` directly from the file system also works for the multiple choice rounds, but use the server so that everything loads the same way as on a host.
+Opening `index.html` directly from the file system works too. Either way a local copy asks for no PIN.
 
 ## What works locally
 
