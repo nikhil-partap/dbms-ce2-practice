@@ -320,6 +320,94 @@ window.TESTPAD = {
    ]
   },
   {
+   "n": "K1",
+   "setup": "shop",
+   "stage": "Views",
+   "title": "Only the delivered orders",
+   "syl": true,
+   "q": "Create a view delivered_only that shows the order_id and amount of the orders whose status is 'Delivered'.",
+   "start": "",
+   "hint": "The table is Orders (ORDER alone is a reserved word). The filter is status = 'Delivered'.",
+   "sol": "CREATE VIEW delivered_only AS\nSELECT order_id, amount\nFROM Orders\nWHERE status = 'Delivered';",
+   "type": "object",
+   "cases": [
+    {
+     "mut": "",
+     "check": "SELECT * FROM delivered_only ORDER BY order_id;",
+     "expected": "order_id\tamount\n1\t1200.00\n3\t2500.00\n5\t1500.00\n7\t300.00"
+    },
+    {
+     "mut": "INSERT INTO Orders VALUES (8, 5, 2000.00, 'Delivered'), (9, 4, 499.99, 'Delivered'), (10, 5, 500.00, 'Pending');",
+     "check": "SELECT * FROM delivered_only ORDER BY order_id;",
+     "expected": "order_id\tamount\n1\t1200.00\n3\t2500.00\n5\t1500.00\n7\t300.00\n8\t2000.00\n9\t499.99"
+    },
+    {
+     "mut": "UPDATE Orders SET status = 'Delivered';",
+     "check": "SELECT * FROM delivered_only ORDER BY order_id;",
+     "expected": "order_id\tamount\n1\t1200.00\n2\t800.00\n3\t2500.00\n4\t450.00\n5\t1500.00\n6\t600.00\n7\t300.00"
+    },
+    {
+     "mut": "DELETE FROM Orders WHERE customer_id = 2;\nINSERT INTO Customer VALUES (6, 'Farah Khan', 'Pune');",
+     "check": "SELECT * FROM delivered_only ORDER BY order_id;",
+     "expected": "order_id\tamount\n1\t1200.00\n5\t1500.00"
+    },
+    {
+     "mut": "UPDATE Orders SET amount = 1499.99 WHERE order_id IN (3, 5);\nINSERT INTO Orders VALUES (11, 4, 1500.00, 'Cancelled');",
+     "check": "SELECT * FROM delivered_only ORDER BY order_id;",
+     "expected": "order_id\tamount\n1\t1200.00\n3\t1499.99\n5\t1499.99\n7\t300.00"
+    },
+    {
+     "mut": "INSERT INTO Customer VALUES (7, 'Gopal Das', 'Delhi'), (8, 'Hina Roy', 'Surat');\nINSERT INTO Orders VALUES (12, 7, 99.50, 'Delivered'), (13, 8, 3200.00, 'Delivered'), (14, 7, 150.25, 'Pending');",
+     "check": "SELECT * FROM delivered_only ORDER BY order_id;",
+     "expected": "order_id\tamount\n1\t1200.00\n3\t2500.00\n5\t1500.00\n7\t300.00\n12\t99.50\n13\t3200.00"
+    }
+   ]
+  },
+  {
+   "n": "K2",
+   "setup": "shop",
+   "stage": "Views",
+   "title": "A view with IN",
+   "syl": true,
+   "q": "Create a view pending_or_cancelled that shows order_id, customer_id and status of the orders that are either 'Pending' or 'Cancelled'.",
+   "start": "",
+   "hint": "status IN ('Pending', 'Cancelled'): the values are separated by commas, never by OR.",
+   "sol": "CREATE VIEW pending_or_cancelled AS\nSELECT order_id, customer_id, status\nFROM Orders\nWHERE status IN ('Pending', 'Cancelled');",
+   "type": "object",
+   "cases": [
+    {
+     "mut": "",
+     "check": "SELECT * FROM pending_or_cancelled ORDER BY order_id;",
+     "expected": "order_id\tcustomer_id\tstatus\n2\t1\tPending\n4\t3\tCancelled\n6\t4\tPending"
+    },
+    {
+     "mut": "INSERT INTO Orders VALUES (8, 5, 2000.00, 'Delivered'), (9, 4, 499.99, 'Delivered'), (10, 5, 500.00, 'Pending');",
+     "check": "SELECT * FROM pending_or_cancelled ORDER BY order_id;",
+     "expected": "order_id\tcustomer_id\tstatus\n2\t1\tPending\n4\t3\tCancelled\n6\t4\tPending\n10\t5\tPending"
+    },
+    {
+     "mut": "UPDATE Orders SET status = 'Delivered';",
+     "check": "SELECT * FROM pending_or_cancelled ORDER BY order_id;",
+     "expected": ""
+    },
+    {
+     "mut": "DELETE FROM Orders WHERE customer_id = 2;\nINSERT INTO Customer VALUES (6, 'Farah Khan', 'Pune');",
+     "check": "SELECT * FROM pending_or_cancelled ORDER BY order_id;",
+     "expected": "order_id\tcustomer_id\tstatus\n2\t1\tPending\n4\t3\tCancelled\n6\t4\tPending"
+    },
+    {
+     "mut": "UPDATE Orders SET amount = 1499.99 WHERE order_id IN (3, 5);\nINSERT INTO Orders VALUES (11, 4, 1500.00, 'Cancelled');",
+     "check": "SELECT * FROM pending_or_cancelled ORDER BY order_id;",
+     "expected": "order_id\tcustomer_id\tstatus\n2\t1\tPending\n4\t3\tCancelled\n6\t4\tPending\n11\t4\tCancelled"
+    },
+    {
+     "mut": "INSERT INTO Customer VALUES (7, 'Gopal Das', 'Delhi'), (8, 'Hina Roy', 'Surat');\nINSERT INTO Orders VALUES (12, 7, 99.50, 'Delivered'), (13, 8, 3200.00, 'Delivered'), (14, 7, 150.25, 'Pending');",
+     "check": "SELECT * FROM pending_or_cancelled ORDER BY order_id;",
+     "expected": "order_id\tcustomer_id\tstatus\n2\t1\tPending\n4\t3\tCancelled\n6\t4\tPending\n14\t7\tPending"
+    }
+   ]
+  },
+  {
    "n": "V4",
    "setup": "shop",
    "stage": "Views",
@@ -360,6 +448,50 @@ window.TESTPAD = {
      "mut": "INSERT INTO Customer VALUES (7, 'Gopal Das', 'Delhi'), (8, 'Hina Roy', 'Surat');\nINSERT INTO Orders VALUES (12, 7, 99.50, 'Delivered'), (13, 8, 3200.00, 'Delivered'), (14, 7, 150.25, 'Pending');",
      "check": "SELECT * FROM orders_per_customer ORDER BY customer_id;",
      "expected": "customer_id\ttotal_orders\n1\t2\n2\t2\n3\t2\n4\t1\n7\t2\n8\t1"
+    }
+   ]
+  },
+  {
+   "n": "K3",
+   "setup": "shop",
+   "stage": "Views",
+   "title": "Sum with a filter",
+   "syl": true,
+   "q": "Create a view delivered_total that shows each customer_id and the total amount of that customer's 'Delivered' orders, as a column named total_delivered.",
+   "start": "",
+   "hint": "WHERE comes before GROUP BY: first keep the delivered rows, then group them by customer_id and SUM(amount).",
+   "sol": "CREATE VIEW delivered_total AS\nSELECT customer_id, SUM(amount) AS total_delivered\nFROM Orders\nWHERE status = 'Delivered'\nGROUP BY customer_id;",
+   "type": "object",
+   "cases": [
+    {
+     "mut": "",
+     "check": "SELECT * FROM delivered_total ORDER BY customer_id;",
+     "expected": "customer_id\ttotal_delivered\n1\t1200.00\n2\t2800.00\n3\t1500.00"
+    },
+    {
+     "mut": "INSERT INTO Orders VALUES (8, 5, 2000.00, 'Delivered'), (9, 4, 499.99, 'Delivered'), (10, 5, 500.00, 'Pending');",
+     "check": "SELECT * FROM delivered_total ORDER BY customer_id;",
+     "expected": "customer_id\ttotal_delivered\n1\t1200.00\n2\t2800.00\n3\t1500.00\n4\t499.99\n5\t2000.00"
+    },
+    {
+     "mut": "UPDATE Orders SET status = 'Delivered';",
+     "check": "SELECT * FROM delivered_total ORDER BY customer_id;",
+     "expected": "customer_id\ttotal_delivered\n1\t2000.00\n2\t2800.00\n3\t1950.00\n4\t600.00"
+    },
+    {
+     "mut": "DELETE FROM Orders WHERE customer_id = 2;\nINSERT INTO Customer VALUES (6, 'Farah Khan', 'Pune');",
+     "check": "SELECT * FROM delivered_total ORDER BY customer_id;",
+     "expected": "customer_id\ttotal_delivered\n1\t1200.00\n3\t1500.00"
+    },
+    {
+     "mut": "UPDATE Orders SET amount = 1499.99 WHERE order_id IN (3, 5);\nINSERT INTO Orders VALUES (11, 4, 1500.00, 'Cancelled');",
+     "check": "SELECT * FROM delivered_total ORDER BY customer_id;",
+     "expected": "customer_id\ttotal_delivered\n1\t1200.00\n2\t1799.99\n3\t1499.99"
+    },
+    {
+     "mut": "INSERT INTO Customer VALUES (7, 'Gopal Das', 'Delhi'), (8, 'Hina Roy', 'Surat');\nINSERT INTO Orders VALUES (12, 7, 99.50, 'Delivered'), (13, 8, 3200.00, 'Delivered'), (14, 7, 150.25, 'Pending');",
+     "check": "SELECT * FROM delivered_total ORDER BY customer_id;",
+     "expected": "customer_id\ttotal_delivered\n1\t1200.00\n2\t2800.00\n3\t1500.00\n7\t99.50\n8\t3200.00"
     }
    ]
   },
