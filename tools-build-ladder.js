@@ -117,6 +117,18 @@ const STEPS = [
     check: "SELECT index_name AS idx, column_name AS col FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
     q: 'Create an index idx_pname on the product_name column of Product.', start: `CREATE INDEX ${GAP} ON Product(${GAP});`, hint: 'CREATE INDEX index_name ON table(column);',
     sol: 'CREATE INDEX idx_pname ON Product(product_name);' },
+  { id: 'IB', setup: 'product', stage: 'Indexes', title: 'An index on two columns', type: 'each',
+    check: "SELECT index_name AS idx, column_name AS col FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+    q: 'Create a composite index idx_cat_price on the columns (category, price) of Product.', start: `CREATE INDEX idx_cat_price ON Product(${GAP}, ${GAP});`, hint: 'List the two columns in the order given: category, price.',
+    sol: 'CREATE INDEX idx_cat_price ON Product(category, price);' },
+  { id: 'IC', setup: 'product', stage: 'Indexes', title: 'A unique index', type: 'each',
+    check: "SELECT index_name AS idx, column_name AS col, non_unique AS dup_allowed FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+    q: 'Create a unique index idx_uname on the product_name column of Product, so that no two products can have the same name.', start: `CREATE ${GAP} INDEX idx_uname ON Product(product_name);`, hint: 'The missing word is UNIQUE.',
+    sol: 'CREATE UNIQUE INDEX idx_uname ON Product(product_name);' },
+  { id: 'ID', setup: 'product', stage: 'Indexes', title: 'Remove an index', type: 'each',
+    check: "SELECT index_name AS idx, column_name AS col FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+    q: 'The code creates two indexes on Product. Add a statement that removes the index idx_stock again.', start: `CREATE INDEX idx_pname ON Product(product_name);\nCREATE INDEX idx_stock ON Product(stock);\n\nDROP INDEX ${GAP} ON ${GAP};`, hint: 'DROP INDEX idx_stock ON Product;',
+    sol: 'CREATE INDEX idx_pname ON Product(product_name);\nCREATE INDEX idx_stock ON Product(stock);\n\nDROP INDEX idx_stock ON Product;' },
   { id: 'I2', setup: 'product', stage: 'Indexes', title: 'Composite and unique indexes', type: 'each',
     check: "SELECT index_name AS idx, column_name AS col, non_unique AS dup_allowed FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
     q: 'Create a composite index idx_cat_price on (category, price) of Product, and a unique index idx_uname on product_name.',
@@ -321,6 +333,58 @@ ${GAP};`, hint: 'ROLLBACK undoes everything since START TRANSACTION.',
     start: '', hint: 'START TRANSACTION; UPDATE ...; SAVEPOINT sp1; UPDATE ...; ROLLBACK TO sp1; COMMIT;',
     sol: 'START TRANSACTION;\n\nUPDATE Account SET balance = balance + 1000 WHERE account_id = 101;\nSAVEPOINT sp1;\n\nUPDATE Account SET balance = balance + 1000 WHERE account_id = 103;\nROLLBACK TO sp1;\n\nCOMMIT;' },
 ];
+// The short lesson shown above a step: what is new, in a sentence or two, and the pattern. A step must be solvable from its lesson alone.
+// A step without an entry introduces nothing new (it only removes the starter code or combines earlier steps).
+const LEARN = {
+  W1: ['SELECT picks columns, FROM names the table. A star means every column.', 'SELECT column1, column2 FROM table_name;\nSELECT * FROM table_name;'],
+  W2: ['WHERE keeps only the rows that match a condition. ORDER BY sorts the result. Text values go in single quotes.', "SELECT column1, column2\nFROM table_name\nWHERE column3 = 'text'\nORDER BY column1;"],
+  W3: ['GROUP BY makes one result row for each different value of a column. COUNT(*) counts the rows in each group, and AS gives the count a column name.', 'SELECT column1, COUNT(*) AS new_name\nFROM table_name\nGROUP BY column1;'],
+  W4: ['JOIN puts rows of two tables side by side where a column matches. Short names (c, o) save typing.', 'SELECT a.column1, b.column2\nFROM table_a a\nJOIN table_b b ON a.key_column = b.key_column;'],
+  V1: ['A view is a SELECT saved under a name. After creating it you can use it like a table.', 'CREATE VIEW view_name AS\nSELECT column1, column2\nFROM table_name;'],
+  V2: ['The SELECT inside a view can have a WHERE, so the view shows only some rows.', "CREATE VIEW view_name AS\nSELECT column1, column2\nFROM table_name\nWHERE column3 = 'text';"],
+  K2: ['IN checks a column against a list of values. The values are separated by commas, never by OR.', "WHERE column1 IN ('value1', 'value2')"],
+  V4: ['A view can hold a GROUP BY query. Remember the rule: every column in SELECT that is not inside COUNT, SUM, AVG, MIN or MAX must be in GROUP BY.', 'CREATE VIEW view_name AS\nSELECT column1, COUNT(*) AS new_name\nFROM table_name\nGROUP BY column1;'],
+  K3: ['SUM adds up a column per group. When a query has both, WHERE comes before GROUP BY: first drop the unwanted rows, then group what is left.', "SELECT column1, SUM(column2) AS new_name\nFROM table_name\nWHERE column3 = 'text'\nGROUP BY column1;"],
+  V5: ['A view can be built on a JOIN of two tables.', 'CREATE VIEW view_name AS\nSELECT a.column1, b.column2\nFROM table_a a\nJOIN table_b b ON a.key_column = b.key_column;'],
+  V6: ['CREATE OR REPLACE VIEW gives an existing view a new definition without dropping it first.', 'CREATE OR REPLACE VIEW view_name AS\nSELECT ...;'],
+  I1: ['An index helps MySQL find rows by a column quickly. You give the index a name and say which table and column it is on.', 'CREATE INDEX index_name ON table_name(column_name);'],
+  IB: ['An index can cover several columns. This is a composite index: list the columns in brackets, separated by commas.', 'CREATE INDEX index_name ON table_name(column1, column2);'],
+  IC: ['Adding the word UNIQUE makes the index also refuse duplicate values in that column.', 'CREATE UNIQUE INDEX index_name ON table_name(column_name);'],
+  ID: ['DROP INDEX removes an index. In MySQL you must also say which table it belongs to.', 'DROP INDEX index_name ON table_name;'],
+  B1: ['A stored procedure is a named block of SQL kept in the database. DELIMITER // lets the semicolons inside the block pass through; the block itself ends with //. You run a procedure with CALL.', 'DELIMITER //\nCREATE PROCEDURE procedure_name()\nBEGIN\n  statement;\nEND //\nDELIMITER ;\n\nCALL procedure_name();'],
+  B2: ['Any query can go between BEGIN and END. Each statement inside ends with a semicolon.', "BEGIN\n  SELECT COUNT(*) AS total FROM table_name;\nEND //"],
+  B3: ['DECLARE creates a variable that lives inside the procedure. All DECLARE lines must come first, straight after BEGIN.', 'DECLARE variable_name INT DEFAULT 0;'],
+  B4: ['SELECT ... INTO stores the result of a query in a variable instead of displaying it. The query must give exactly one row.', 'SELECT MAX(column1) INTO variable_name FROM table_name;'],
+  B5: ['One SELECT can fill two variables at once: two columns, then INTO and two variables in the same order.', 'SELECT column1, column2 INTO variable1, variable2\nFROM table_name\nWHERE key_column = 2;'],
+  F1: ['IF runs one block when a condition is true and the ELSE block otherwise. It ends with END IF and a semicolon.', "IF condition THEN\n  statement;\nELSE\n  statement;\nEND IF;"],
+  F2: ['ELSEIF (one word) adds a second condition that is checked only when the first one was false.', "IF condition1 THEN\n  statement;\nELSEIF condition2 THEN\n  statement;\nELSE\n  statement;\nEND IF;"],
+  F3: ['CASE works inside a SELECT and picks a value for each row. It ends with END, and AS names the new column.', "SELECT column1,\n       CASE WHEN condition THEN 'value1' ELSE 'value2' END AS new_name\nFROM table_name;"],
+  F4: ['WHILE repeats its block as long as the condition is true. SET changes a variable, so the counter must be increased inside the loop or it never ends.', 'WHILE i <= 5 DO\n  SET total = total + i;\n  SET i = i + 1;\nEND WHILE;'],
+  F5: ['CONCAT joins pieces of text (and numbers) into one text.', "SET text_variable = CONCAT(text_variable, ',');\nSET text_variable = CONCAT(text_variable, i);"],
+  F6: ['REPEAT runs its block first and checks the condition afterwards, so the block always runs at least once. It stops when the UNTIL condition becomes true. There is no semicolon after that condition.', 'REPEAT\n  statement;\nUNTIL condition END REPEAT;'],
+  F7: ['LOOP has no condition of its own. You give it a label and jump out with LEAVE when you are finished.', 'my_loop: LOOP\n  IF condition THEN\n    LEAVE my_loop;\n  END IF;\n  statement;\nEND LOOP my_loop;'],
+  P1: ['A procedure can take input. An IN parameter is written in the brackets with its type, and used inside like a variable. The value is given in the CALL.', 'CREATE PROCEDURE procedure_name(IN p_id INT)\nBEGIN\n  SELECT ... WHERE key_column = p_id;\nEND //\n\nCALL procedure_name(3);'],
+  P2: ['Several parameters are separated by commas, each with its own type.', 'CREATE PROCEDURE procedure_name(IN p_text VARCHAR(20), IN p_number DECIMAL(10,2))'],
+  P3: ['An OUT parameter sends a value back to the caller. Inside, fill it with SELECT ... INTO. The caller passes a variable that starts with @ and reads it afterwards.', 'CREATE PROCEDURE procedure_name(IN p_id INT, OUT p_result INT)\nBEGIN\n  SELECT column1 INTO p_result FROM table_name WHERE key_column = p_id;\nEND //\n\nCALL procedure_name(3, @x);\nSELECT @x;'],
+  P4: ['An INOUT parameter does both: it brings a value in, and the changed value goes back out.', 'CREATE PROCEDURE procedure_name(INOUT p_n INT)\nBEGIN\n  SET p_n = p_n + 1;\nEND //\n\nSET @n = 4;\nCALL procedure_name(@n);\nSELECT @n;'],
+  P5: ['A procedure can change data. UPDATE sets a new value in the rows that match the WHERE.', 'UPDATE table_name SET column1 = p_value WHERE key_column = p_id;'],
+  N1: ['A function gives back exactly one value. RETURNS (with s) in the first line says the type, RETURN in the body gives the value. DETERMINISTIC means the same input always gives the same result. A function is used inside a SELECT, never with CALL.', 'DELIMITER //\nCREATE FUNCTION function_name(p_x INT) RETURNS INT\nDETERMINISTIC\nBEGIN\n  RETURN p_x * 2;\nEND //\nDELIMITER ;\n\nSELECT function_name(5);'],
+  N2: ['A function can use IF. Every path through the function must end at a RETURN.', "IF condition THEN\n  RETURN 'value1';\nEND IF;\nRETURN 'value2';"],
+  N3: ['A function that reads a table is declared READS SQL DATA. Inside, store the query result in a variable with SELECT ... INTO, then RETURN the variable.', 'CREATE FUNCTION function_name(p_x VARCHAR(30)) RETURNS INT\nREADS SQL DATA\nBEGIN\n  DECLARE v INT;\n  SELECT COUNT(*) INTO v FROM table_name WHERE column1 = p_x;\n  RETURN v;\nEND //'],
+  E1: ['A handler says what to do when an error happens. CONTINUE means: run the handler statement, then carry on with the next line. Error 1062 is "duplicate key". The handler is declared after the variables and before the other statements.', "DECLARE CONTINUE HANDLER FOR 1062\n  SELECT 'message text' AS message;"],
+  E2: ['An EXIT handler runs its statement and then leaves the procedure, so the lines after the failed statement are skipped. SQLEXCEPTION stands for any error.', "DECLARE EXIT HANDLER FOR SQLEXCEPTION\n  SELECT 'message text' AS message;"],
+  C1: ['A cursor reads the rows of a query one at a time. Four steps: DECLARE it, OPEN it, FETCH rows in a loop, CLOSE it. A NOT FOUND handler sets a flag when the rows run out. Order of declarations: variables, then the cursor, then the handler.', 'DECLARE done INT DEFAULT 0;\nDECLARE v_x INT;\nDECLARE cur CURSOR FOR SELECT column1 FROM table_name;\nDECLARE CONTINUE HANDLER FOR NOT FOUND SET done = 1;\n\nOPEN cur;\nread_loop: LOOP\n  FETCH cur INTO v_x;\n  IF done = 1 THEN LEAVE read_loop; END IF;\n  -- use v_x here\nEND LOOP;\nCLOSE cur;'],
+  C2: ['The query of a cursor can have a WHERE, so the loop only sees the rows you want.', 'DECLARE cur CURSOR FOR SELECT column1 FROM table_name WHERE column1 < 5000;'],
+  T1: ['A trigger runs by itself when a table is changed. BEFORE INSERT runs just before a new row is stored. NEW.column is the value about to be stored, and in a BEFORE trigger you can change it with SET.', 'DELIMITER //\nCREATE TRIGGER trigger_name\nBEFORE INSERT ON table_name\nFOR EACH ROW\nBEGIN\n  IF NEW.column1 < 0 THEN\n    SET NEW.column1 = 0;\n  END IF;\nEND //\nDELIMITER ;'],
+  T2: ['SET NEW.column = ... can use a function of the incoming value. UPPER turns text into capital letters.', 'SET NEW.column1 = UPPER(NEW.column1);'],
+  T3: ['An AFTER INSERT trigger runs once the new row is stored. It is used to write a note in another table. NEW.column still holds the values of the new row.', 'CREATE TRIGGER trigger_name\nAFTER INSERT ON table_name\nFOR EACH ROW\nBEGIN\n  INSERT INTO log_table VALUES (NEW.column1, NEW.column2);\nEND //'],
+  T4: ['An UPDATE trigger has both versions of the row: OLD.column is the value before the change, NEW.column the value after it.', 'CREATE TRIGGER trigger_name\nBEFORE UPDATE ON table_name\nFOR EACH ROW\nBEGIN\n  IF NEW.column1 < 0 THEN\n    SET NEW.column1 = 0;\n  END IF;\nEND //'],
+  X1: ['A transaction groups statements so that all of them happen or none. START TRANSACTION begins it and COMMIT makes the changes permanent.', 'START TRANSACTION;\n\nUPDATE ...;\nUPDATE ...;\n\nCOMMIT;'],
+  X2: ['ROLLBACK undoes everything done since START TRANSACTION.', 'START TRANSACTION;\n\nDELETE ...;\n\nROLLBACK;'],
+  X3: ['SAVEPOINT marks a point inside a transaction. ROLLBACK TO that name undoes only what came after it, and the transaction stays open.', 'START TRANSACTION;\nUPDATE ...;\nSAVEPOINT point_name;\nUPDATE ...;\nROLLBACK TO point_name;\nCOMMIT;'],
+};
+for (const id of Object.keys(LEARN)) if (!STEPS.some(s => s.id === id)) throw new Error('lesson for unknown step ' + id);
+
 // Same script layout as tpScript() in app.js: keep the two in step.
 function script(q, code, ks) {
   const setup = TP.setups[q.setup] + '\n', mk = k => `SELECT '---CASE ${k + 1}---' AS '';\n`;
@@ -354,6 +418,7 @@ async function run(sql) {
   for (const s of STEPS) {
     if (s.photo) { const p = photo[s.photo]; p.stage = s.stage; p.tp = true; out.push(p); used[s.photo] = true; continue; }
     const q = { n: s.id, setup: s.setup, stage: s.stage, title: s.title, syl: true, q: s.q, start: s.start, hint: s.hint, sol: s.sol, type: s.type };
+    if (LEARN[s.id]) q.learn = { t: LEARN[s.id][0], c: LEARN[s.id][1] };
     const pairs = s.cases || MUT[s.setup].map(m => [m, s.check || '']);
     q.cases = pairs.map(([mut, check]) => ({ mut, check }));
     if (s.start && s.start.indexOf(GAP) < 0) throw new Error(s.id + ': starter has no gap');

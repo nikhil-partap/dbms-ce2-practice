@@ -650,6 +650,9 @@
           h('div', { class: 'faded', style: 'font-size:14px' }, q.tp ? 'Practice question from your photos, 3 marks' : 'Step ' + (i + 1)),
           h('h1', { class: 'tp-h' }, tpName(q)),
           h('div', { class: 'tags' }, tag(q.stage), q.syl ? null : tag('not in the ST2 syllabus')),
+          // the lesson comes before the task: what is new in this step, and its pattern
+          q.learn ? h('div', { class: 'learn' }, h('b', {}, 'New in this step'), h('p', {}, q.learn.t), sqlPre(q.learn.c)) : null,
+          q.learn ? h('h3', { style: 'margin-top:16px' }, 'Your task') : null,
           h('p', { class: 'tp-q' }, q.q),
           q.start ? h('p', { class: 'faded startnote' }, 'Part of the code is already in the editor. Replace each ____ with your own code.') : null,
           hintBtn, hintBox,

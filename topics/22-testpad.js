@@ -22,6 +22,10 @@ window.TESTPAD = {
    "hint": "A star (*) means all columns.",
    "sol": "SELECT * FROM Customer;",
    "type": "query",
+   "learn": {
+    "t": "SELECT picks columns, FROM names the table. A star means every column.",
+    "c": "SELECT column1, column2 FROM table_name;\nSELECT * FROM table_name;"
+   },
    "cases": [
     {
      "mut": "",
@@ -66,6 +70,10 @@ window.TESTPAD = {
    "hint": "Text values go in single quotes: 'Delivered'.",
    "sol": "SELECT order_id, amount\nFROM Orders\nWHERE status = 'Delivered'\nORDER BY order_id;",
    "type": "query",
+   "learn": {
+    "t": "WHERE keeps only the rows that match a condition. ORDER BY sorts the result. Text values go in single quotes.",
+    "c": "SELECT column1, column2\nFROM table_name\nWHERE column3 = 'text'\nORDER BY column1;"
+   },
    "cases": [
     {
      "mut": "",
@@ -110,6 +118,10 @@ window.TESTPAD = {
    "hint": "Group by the column you want one row for.",
    "sol": "SELECT city, COUNT(*) AS total_customers\nFROM Customer\nGROUP BY city\nORDER BY city;",
    "type": "query",
+   "learn": {
+    "t": "GROUP BY makes one result row for each different value of a column. COUNT(*) counts the rows in each group, and AS gives the count a column name.",
+    "c": "SELECT column1, COUNT(*) AS new_name\nFROM table_name\nGROUP BY column1;"
+   },
    "cases": [
     {
      "mut": "",
@@ -154,6 +166,10 @@ window.TESTPAD = {
    "hint": "The matching column in Orders is o.customer_id.",
    "sol": "SELECT c.customer_name, o.order_id, o.amount\nFROM Customer c\nJOIN Orders o ON c.customer_id = o.customer_id\nORDER BY o.order_id;",
    "type": "query",
+   "learn": {
+    "t": "JOIN puts rows of two tables side by side where a column matches. Short names (c, o) save typing.",
+    "c": "SELECT a.column1, b.column2\nFROM table_a a\nJOIN table_b b ON a.key_column = b.key_column;"
+   },
    "cases": [
     {
      "mut": "",
@@ -198,6 +214,10 @@ window.TESTPAD = {
    "hint": "A view is a saved SELECT. List the two column names.",
    "sol": "CREATE VIEW all_customers AS\nSELECT customer_id, customer_name\nFROM Customer;",
    "type": "object",
+   "learn": {
+    "t": "A view is a SELECT saved under a name. After creating it you can use it like a table.",
+    "c": "CREATE VIEW view_name AS\nSELECT column1, column2\nFROM table_name;"
+   },
    "cases": [
     {
      "mut": "",
@@ -242,6 +262,10 @@ window.TESTPAD = {
    "hint": "city = 'Delhi'",
    "sol": "CREATE VIEW delhi_customers AS\nSELECT customer_id, customer_name\nFROM Customer\nWHERE city = 'Delhi';",
    "type": "object",
+   "learn": {
+    "t": "The SELECT inside a view can have a WHERE, so the view shows only some rows.",
+    "c": "CREATE VIEW view_name AS\nSELECT column1, column2\nFROM table_name\nWHERE column3 = 'text';"
+   },
    "cases": [
     {
      "mut": "",
@@ -374,6 +398,10 @@ window.TESTPAD = {
    "hint": "status IN ('Pending', 'Cancelled'): the values are separated by commas, never by OR.",
    "sol": "CREATE VIEW pending_or_cancelled AS\nSELECT order_id, customer_id, status\nFROM Orders\nWHERE status IN ('Pending', 'Cancelled');",
    "type": "object",
+   "learn": {
+    "t": "IN checks a column against a list of values. The values are separated by commas, never by OR.",
+    "c": "WHERE column1 IN ('value1', 'value2')"
+   },
    "cases": [
     {
      "mut": "",
@@ -418,6 +446,10 @@ window.TESTPAD = {
    "hint": "GROUP BY customer_id",
    "sol": "CREATE VIEW orders_per_customer AS\nSELECT customer_id, COUNT(*) AS total_orders\nFROM Orders\nGROUP BY customer_id;",
    "type": "object",
+   "learn": {
+    "t": "A view can hold a GROUP BY query. Remember the rule: every column in SELECT that is not inside COUNT, SUM, AVG, MIN or MAX must be in GROUP BY.",
+    "c": "CREATE VIEW view_name AS\nSELECT column1, COUNT(*) AS new_name\nFROM table_name\nGROUP BY column1;"
+   },
    "cases": [
     {
      "mut": "",
@@ -462,6 +494,10 @@ window.TESTPAD = {
    "hint": "WHERE comes before GROUP BY: first keep the delivered rows, then group them by customer_id and SUM(amount).",
    "sol": "CREATE VIEW delivered_total AS\nSELECT customer_id, SUM(amount) AS total_delivered\nFROM Orders\nWHERE status = 'Delivered'\nGROUP BY customer_id;",
    "type": "object",
+   "learn": {
+    "t": "SUM adds up a column per group. When a query has both, WHERE comes before GROUP BY: first drop the unwanted rows, then group what is left.",
+    "c": "SELECT column1, SUM(column2) AS new_name\nFROM table_name\nWHERE column3 = 'text'\nGROUP BY column1;"
+   },
    "cases": [
     {
      "mut": "",
@@ -506,6 +542,10 @@ window.TESTPAD = {
    "hint": "Use the join from the warm-up inside CREATE VIEW ... AS.",
    "sol": "CREATE VIEW order_details AS\nSELECT o.order_id, c.customer_name, o.amount\nFROM Customer c\nJOIN Orders o ON c.customer_id = o.customer_id;",
    "type": "object",
+   "learn": {
+    "t": "A view can be built on a JOIN of two tables.",
+    "c": "CREATE VIEW view_name AS\nSELECT a.column1, b.column2\nFROM table_a a\nJOIN table_b b ON a.key_column = b.key_column;"
+   },
    "cases": [
     {
      "mut": "",
@@ -550,6 +590,10 @@ window.TESTPAD = {
    "hint": "Write the same SELECT with amount >= 2000.",
    "sol": "CREATE VIEW big_orders AS\nSELECT order_id, amount FROM Orders WHERE amount >= 1000;\n\nCREATE OR REPLACE VIEW big_orders AS\nSELECT order_id, amount FROM Orders WHERE amount >= 2000;",
    "type": "object",
+   "learn": {
+    "t": "CREATE OR REPLACE VIEW gives an existing view a new definition without dropping it first.",
+    "c": "CREATE OR REPLACE VIEW view_name AS\nSELECT ...;"
+   },
    "cases": [
     {
      "mut": "",
@@ -638,6 +682,154 @@ window.TESTPAD = {
    "hint": "CREATE INDEX index_name ON table(column);",
    "sol": "CREATE INDEX idx_pname ON Product(product_name);",
    "type": "each",
+   "learn": {
+    "t": "An index helps MySQL find rows by a column quickly. You give the index a name and say which table and column it is on.",
+    "c": "CREATE INDEX index_name ON table_name(column_name);"
+   },
+   "cases": [
+    {
+     "mut": "",
+     "check": "SELECT index_name AS idx, column_name AS col FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\nidx_pname\tproduct_name\nPRIMARY\tproduct_id"
+    },
+    {
+     "mut": "INSERT INTO Product VALUES (7, 'Marker', 'Stationery', 20.00, 300), (8, 'Stapler', 'Stationery', 120.50, 35);",
+     "check": "SELECT index_name AS idx, column_name AS col FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\nidx_pname\tproduct_name\nPRIMARY\tproduct_id"
+    },
+    {
+     "mut": "UPDATE Product SET price = 999.00, product_name = 'Trolley Bag' WHERE product_id = 4;",
+     "check": "SELECT index_name AS idx, column_name AS col FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\nidx_pname\tproduct_name\nPRIMARY\tproduct_id"
+    },
+    {
+     "mut": "DELETE FROM Product WHERE category = 'Stationery';",
+     "check": "SELECT index_name AS idx, column_name AS col FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\nidx_pname\tproduct_name\nPRIMARY\tproduct_id"
+    },
+    {
+     "mut": "UPDATE Product SET stock = stock * 2;\nINSERT INTO Product VALUES (9, 'Eraser', 'Stationery', 5.25, 500);",
+     "check": "SELECT index_name AS idx, column_name AS col FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\nidx_pname\tproduct_name\nPRIMARY\tproduct_id"
+    },
+    {
+     "mut": "DELETE FROM Product WHERE product_id IN (1, 6);\nUPDATE Product SET price = 31.75 WHERE product_id = 2;",
+     "check": "SELECT index_name AS idx, column_name AS col FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\nidx_pname\tproduct_name\nPRIMARY\tproduct_id"
+    }
+   ]
+  },
+  {
+   "n": "IB",
+   "setup": "product",
+   "stage": "Indexes",
+   "title": "An index on two columns",
+   "syl": true,
+   "q": "Create a composite index idx_cat_price on the columns (category, price) of Product.",
+   "start": "CREATE INDEX idx_cat_price ON Product(____, ____);",
+   "hint": "List the two columns in the order given: category, price.",
+   "sol": "CREATE INDEX idx_cat_price ON Product(category, price);",
+   "type": "each",
+   "learn": {
+    "t": "An index can cover several columns. This is a composite index: list the columns in brackets, separated by commas.",
+    "c": "CREATE INDEX index_name ON table_name(column1, column2);"
+   },
+   "cases": [
+    {
+     "mut": "",
+     "check": "SELECT index_name AS idx, column_name AS col FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\nidx_cat_price\tcategory\nidx_cat_price\tprice\nPRIMARY\tproduct_id"
+    },
+    {
+     "mut": "INSERT INTO Product VALUES (7, 'Marker', 'Stationery', 20.00, 300), (8, 'Stapler', 'Stationery', 120.50, 35);",
+     "check": "SELECT index_name AS idx, column_name AS col FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\nidx_cat_price\tcategory\nidx_cat_price\tprice\nPRIMARY\tproduct_id"
+    },
+    {
+     "mut": "UPDATE Product SET price = 999.00, product_name = 'Trolley Bag' WHERE product_id = 4;",
+     "check": "SELECT index_name AS idx, column_name AS col FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\nidx_cat_price\tcategory\nidx_cat_price\tprice\nPRIMARY\tproduct_id"
+    },
+    {
+     "mut": "DELETE FROM Product WHERE category = 'Stationery';",
+     "check": "SELECT index_name AS idx, column_name AS col FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\nidx_cat_price\tcategory\nidx_cat_price\tprice\nPRIMARY\tproduct_id"
+    },
+    {
+     "mut": "UPDATE Product SET stock = stock * 2;\nINSERT INTO Product VALUES (9, 'Eraser', 'Stationery', 5.25, 500);",
+     "check": "SELECT index_name AS idx, column_name AS col FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\nidx_cat_price\tcategory\nidx_cat_price\tprice\nPRIMARY\tproduct_id"
+    },
+    {
+     "mut": "DELETE FROM Product WHERE product_id IN (1, 6);\nUPDATE Product SET price = 31.75 WHERE product_id = 2;",
+     "check": "SELECT index_name AS idx, column_name AS col FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\nidx_cat_price\tcategory\nidx_cat_price\tprice\nPRIMARY\tproduct_id"
+    }
+   ]
+  },
+  {
+   "n": "IC",
+   "setup": "product",
+   "stage": "Indexes",
+   "title": "A unique index",
+   "syl": true,
+   "q": "Create a unique index idx_uname on the product_name column of Product, so that no two products can have the same name.",
+   "start": "CREATE ____ INDEX idx_uname ON Product(product_name);",
+   "hint": "The missing word is UNIQUE.",
+   "sol": "CREATE UNIQUE INDEX idx_uname ON Product(product_name);",
+   "type": "each",
+   "learn": {
+    "t": "Adding the word UNIQUE makes the index also refuse duplicate values in that column.",
+    "c": "CREATE UNIQUE INDEX index_name ON table_name(column_name);"
+   },
+   "cases": [
+    {
+     "mut": "",
+     "check": "SELECT index_name AS idx, column_name AS col, non_unique AS dup_allowed FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\tdup_allowed\nidx_uname\tproduct_name\t0\nPRIMARY\tproduct_id\t0"
+    },
+    {
+     "mut": "INSERT INTO Product VALUES (7, 'Marker', 'Stationery', 20.00, 300), (8, 'Stapler', 'Stationery', 120.50, 35);",
+     "check": "SELECT index_name AS idx, column_name AS col, non_unique AS dup_allowed FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\tdup_allowed\nidx_uname\tproduct_name\t0\nPRIMARY\tproduct_id\t0"
+    },
+    {
+     "mut": "UPDATE Product SET price = 999.00, product_name = 'Trolley Bag' WHERE product_id = 4;",
+     "check": "SELECT index_name AS idx, column_name AS col, non_unique AS dup_allowed FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\tdup_allowed\nidx_uname\tproduct_name\t0\nPRIMARY\tproduct_id\t0"
+    },
+    {
+     "mut": "DELETE FROM Product WHERE category = 'Stationery';",
+     "check": "SELECT index_name AS idx, column_name AS col, non_unique AS dup_allowed FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\tdup_allowed\nidx_uname\tproduct_name\t0\nPRIMARY\tproduct_id\t0"
+    },
+    {
+     "mut": "UPDATE Product SET stock = stock * 2;\nINSERT INTO Product VALUES (9, 'Eraser', 'Stationery', 5.25, 500);",
+     "check": "SELECT index_name AS idx, column_name AS col, non_unique AS dup_allowed FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\tdup_allowed\nidx_uname\tproduct_name\t0\nPRIMARY\tproduct_id\t0"
+    },
+    {
+     "mut": "DELETE FROM Product WHERE product_id IN (1, 6);\nUPDATE Product SET price = 31.75 WHERE product_id = 2;",
+     "check": "SELECT index_name AS idx, column_name AS col, non_unique AS dup_allowed FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'Product' ORDER BY index_name, seq_in_index;",
+     "expected": "idx\tcol\tdup_allowed\nidx_uname\tproduct_name\t0\nPRIMARY\tproduct_id\t0"
+    }
+   ]
+  },
+  {
+   "n": "ID",
+   "setup": "product",
+   "stage": "Indexes",
+   "title": "Remove an index",
+   "syl": true,
+   "q": "The code creates two indexes on Product. Add a statement that removes the index idx_stock again.",
+   "start": "CREATE INDEX idx_pname ON Product(product_name);\nCREATE INDEX idx_stock ON Product(stock);\n\nDROP INDEX ____ ON ____;",
+   "hint": "DROP INDEX idx_stock ON Product;",
+   "sol": "CREATE INDEX idx_pname ON Product(product_name);\nCREATE INDEX idx_stock ON Product(stock);\n\nDROP INDEX idx_stock ON Product;",
+   "type": "each",
+   "learn": {
+    "t": "DROP INDEX removes an index. In MySQL you must also say which table it belongs to.",
+    "c": "DROP INDEX index_name ON table_name;"
+   },
    "cases": [
     {
      "mut": "",
@@ -726,6 +918,10 @@ window.TESTPAD = {
    "hint": "'Hello' in single quotes. DELIMITER // lets the semicolons inside the procedure pass through.",
    "sol": "DELIMITER //\nCREATE PROCEDURE hello()\nBEGIN\n  SELECT 'Hello' AS message;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "A stored procedure is a named block of SQL kept in the database. DELIMITER // lets the semicolons inside the block pass through; the block itself ends with //. You run a procedure with CALL.",
+    "c": "DELIMITER //\nCREATE PROCEDURE procedure_name()\nBEGIN\n  statement;\nEND //\nDELIMITER ;\n\nCALL procedure_name();"
+   },
    "cases": [
     {
      "mut": "",
@@ -770,6 +966,10 @@ window.TESTPAD = {
    "hint": "SELECT COUNT(*) AS total FROM Product;",
    "sol": "DELIMITER //\nCREATE PROCEDURE show_count()\nBEGIN\n  SELECT COUNT(*) AS total FROM Product;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "Any query can go between BEGIN and END. Each statement inside ends with a semicolon.",
+    "c": "BEGIN\n  SELECT COUNT(*) AS total FROM table_name;\nEND //"
+   },
    "cases": [
     {
      "mut": "",
@@ -814,6 +1014,10 @@ window.TESTPAD = {
    "hint": "DECLARE name type DEFAULT value;",
    "sol": "DELIMITER //\nCREATE PROCEDURE double_five()\nBEGIN\n  DECLARE v_n INT DEFAULT 5;\n  SELECT v_n * 2 AS result;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "DECLARE creates a variable that lives inside the procedure. All DECLARE lines must come first, straight after BEGIN.",
+    "c": "DECLARE variable_name INT DEFAULT 0;"
+   },
    "cases": [
     {
      "mut": "",
@@ -858,6 +1062,10 @@ window.TESTPAD = {
    "hint": "Both gaps are the variable v_max.",
    "sol": "DELIMITER //\nCREATE PROCEDURE max_price()\nBEGIN\n  DECLARE v_max DECIMAL(8,2);\n  SELECT MAX(price) INTO v_max FROM Product;\n  SELECT v_max AS max_price;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "SELECT ... INTO stores the result of a query in a variable instead of displaying it. The query must give exactly one row.",
+    "c": "SELECT MAX(column1) INTO variable_name FROM table_name;"
+   },
    "cases": [
     {
      "mut": "",
@@ -902,6 +1110,10 @@ window.TESTPAD = {
    "hint": "SELECT product_name, price INTO v_name, v_price FROM Product WHERE product_id = 2;",
    "sol": "DELIMITER //\nCREATE PROCEDURE cheapest()\nBEGIN\n  DECLARE v_name VARCHAR(50);\n  DECLARE v_price DECIMAL(8,2);\n  SELECT product_name, price INTO v_name, v_price FROM Product WHERE product_id = 2;\n  SELECT v_name AS product_name, v_price AS price;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "One SELECT can fill two variables at once: two columns, then INTO and two variables in the same order.",
+    "c": "SELECT column1, column2 INTO variable1, variable2\nFROM table_name\nWHERE key_column = 2;"
+   },
    "cases": [
     {
      "mut": "",
@@ -990,6 +1202,10 @@ window.TESTPAD = {
    "hint": "The condition is v_marks >= 50.",
    "sol": "DELIMITER //\nCREATE PROCEDURE level_of_three()\nBEGIN\n  DECLARE v_marks INT;\n  SELECT marks INTO v_marks FROM Result WHERE student_id = 3;\n  IF v_marks >= 50 THEN\n    SELECT 'High' AS level;\n  ELSE\n    SELECT 'Low' AS level;\n  END IF;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "IF runs one block when a condition is true and the ELSE block otherwise. It ends with END IF and a semicolon.",
+    "c": "IF condition THEN\n  statement;\nELSE\n  statement;\nEND IF;"
+   },
    "cases": [
     {
      "mut": "",
@@ -1077,6 +1293,10 @@ window.TESTPAD = {
    "hint": "ELSEIF v_marks >= 40 THEN SELECT 'Average' AS rating;",
    "sol": "DELIMITER //\nCREATE PROCEDURE rate_three()\nBEGIN\n  DECLARE v_marks INT;\n  SELECT marks INTO v_marks FROM Result WHERE student_id = 3;\n  IF v_marks >= 70 THEN\n    SELECT 'Good' AS rating;\n  ELSEIF v_marks >= 40 THEN\n    SELECT 'Average' AS rating;\n  ELSE\n    SELECT 'Poor' AS rating;\n  END IF;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "ELSEIF (one word) adds a second condition that is checked only when the first one was false.",
+    "c": "IF condition1 THEN\n  statement;\nELSEIF condition2 THEN\n  statement;\nELSE\n  statement;\nEND IF;"
+   },
    "cases": [
     {
      "mut": "",
@@ -1121,6 +1341,10 @@ window.TESTPAD = {
    "hint": "marks >= 75, and 'Regular'.",
    "sol": "SELECT student_name,\n       CASE WHEN marks >= 75 THEN 'Distinction' ELSE 'Regular' END AS category\nFROM Result\nORDER BY student_id;",
    "type": "query",
+   "learn": {
+    "t": "CASE works inside a SELECT and picks a value for each row. It ends with END, and AS names the new column.",
+    "c": "SELECT column1,\n       CASE WHEN condition THEN 'value1' ELSE 'value2' END AS new_name\nFROM table_name;"
+   },
    "cases": [
     {
      "mut": "",
@@ -1165,6 +1389,10 @@ window.TESTPAD = {
    "hint": "Loop while i <= 5, and move on with i + 1.",
    "sol": "DELIMITER //\nCREATE PROCEDURE sum_five()\nBEGIN\n  DECLARE i INT DEFAULT 1;\n  DECLARE s INT DEFAULT 0;\n  WHILE i <= 5 DO\n    SET s = s + i;\n    SET i = i + 1;\n  END WHILE;\n  SELECT s AS total;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "WHILE repeats its block as long as the condition is true. SET changes a variable, so the counter must be increased inside the loop or it never ends.",
+    "c": "WHILE i <= 5 DO\n  SET total = total + i;\n  SET i = i + 1;\nEND WHILE;"
+   },
    "cases": [
     {
      "mut": "",
@@ -1209,6 +1437,10 @@ window.TESTPAD = {
    "hint": "Join the text so far with the number: CONCAT(v_text, i). The comma goes before every number except the first.",
    "sol": "DELIMITER //\nCREATE PROCEDURE one_two_three()\nBEGIN\n  DECLARE i INT DEFAULT 1;\n  DECLARE v_text VARCHAR(50) DEFAULT '';\n  WHILE i <= 3 DO\n    IF i > 1 THEN\n      SET v_text = CONCAT(v_text, ',');\n    END IF;\n    SET v_text = CONCAT(v_text, i);\n    SET i = i + 1;\n  END WHILE;\n  SELECT v_text AS numbers;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "CONCAT joins pieces of text (and numbers) into one text.",
+    "c": "SET text_variable = CONCAT(text_variable, ',');\nSET text_variable = CONCAT(text_variable, i);"
+   },
    "cases": [
     {
      "mut": "",
@@ -1253,6 +1485,10 @@ window.TESTPAD = {
    "hint": "Stop when n >= 3. There is no semicolon after the UNTIL condition.",
    "sol": "DELIMITER //\nCREATE PROCEDURE three_tens()\nBEGIN\n  DECLARE n INT DEFAULT 0;\n  DECLARE s INT DEFAULT 0;\n  REPEAT\n    SET s = s + 10;\n    SET n = n + 1;\n  UNTIL n >= 3 END REPEAT;\n  SELECT s AS total;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "REPEAT runs its block first and checks the condition afterwards, so the block always runs at least once. It stops when the UNTIL condition becomes true. There is no semicolon after that condition.",
+    "c": "REPEAT\n  statement;\nUNTIL condition END REPEAT;"
+   },
    "cases": [
     {
      "mut": "",
@@ -1297,6 +1533,10 @@ window.TESTPAD = {
    "hint": "LEAVE my_loop",
    "sol": "DELIMITER //\nCREATE PROCEDURE sum_four()\nBEGIN\n  DECLARE i INT DEFAULT 1;\n  DECLARE s INT DEFAULT 0;\n  my_loop: LOOP\n    IF i > 4 THEN\n      LEAVE my_loop;\n    END IF;\n    SET s = s + i;\n    SET i = i + 1;\n  END LOOP my_loop;\n  SELECT s AS total;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "LOOP has no condition of its own. You give it a label and jump out with LEAVE when you are finished.",
+    "c": "my_loop: LOOP\n  IF condition THEN\n    LEAVE my_loop;\n  END IF;\n  statement;\nEND LOOP my_loop;"
+   },
    "cases": [
     {
      "mut": "",
@@ -1429,6 +1669,10 @@ window.TESTPAD = {
    "hint": "Compare the column with the parameter p_id.",
    "sol": "DELIMITER //\nCREATE PROCEDURE emp_name_of(IN p_id INT)\nBEGIN\n  SELECT emp_name FROM Employee WHERE emp_id = p_id;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "A procedure can take input. An IN parameter is written in the brackets with its type, and used inside like a variable. The value is given in the CALL.",
+    "c": "CREATE PROCEDURE procedure_name(IN p_id INT)\nBEGIN\n  SELECT ... WHERE key_column = p_id;\nEND //\n\nCALL procedure_name(3);"
+   },
    "cases": [
     {
      "mut": "",
@@ -1473,6 +1717,10 @@ window.TESTPAD = {
    "hint": "Use the two parameters: p_dept and p_min.",
    "sol": "DELIMITER //\nCREATE PROCEDURE paid_above(IN p_dept VARCHAR(20), IN p_min DECIMAL(10,2))\nBEGIN\n  SELECT emp_id, emp_name\n  FROM Employee\n  WHERE dept = p_dept AND salary > p_min\n  ORDER BY emp_id;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "Several parameters are separated by commas, each with its own type.",
+    "c": "CREATE PROCEDURE procedure_name(IN p_text VARCHAR(20), IN p_number DECIMAL(10,2))"
+   },
    "cases": [
     {
      "mut": "",
@@ -1517,6 +1765,10 @@ window.TESTPAD = {
    "hint": "Store the result INTO the OUT parameter p_salary.",
    "sol": "DELIMITER //\nCREATE PROCEDURE salary_of(IN p_id INT, OUT p_salary DECIMAL(10,2))\nBEGIN\n  SELECT salary INTO p_salary FROM Employee WHERE emp_id = p_id;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "An OUT parameter sends a value back to the caller. Inside, fill it with SELECT ... INTO. The caller passes a variable that starts with @ and reads it afterwards.",
+    "c": "CREATE PROCEDURE procedure_name(IN p_id INT, OUT p_result INT)\nBEGIN\n  SELECT column1 INTO p_result FROM table_name WHERE key_column = p_id;\nEND //\n\nCALL procedure_name(3, @x);\nSELECT @x;"
+   },
    "cases": [
     {
      "mut": "",
@@ -1604,6 +1856,10 @@ window.TESTPAD = {
    "hint": "p_n * 2",
    "sol": "DELIMITER //\nCREATE PROCEDURE double_it(INOUT p_n INT)\nBEGIN\n  SET p_n = p_n * 2;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "An INOUT parameter does both: it brings a value in, and the changed value goes back out.",
+    "c": "CREATE PROCEDURE procedure_name(INOUT p_n INT)\nBEGIN\n  SET p_n = p_n + 1;\nEND //\n\nSET @n = 4;\nCALL procedure_name(@n);\nSELECT @n;"
+   },
    "cases": [
     {
      "mut": "",
@@ -1648,6 +1904,10 @@ window.TESTPAD = {
    "hint": "One UPDATE: SET dept = p_dept WHERE emp_id = p_id.",
    "sol": "DELIMITER //\nCREATE PROCEDURE move_emp(IN p_id INT, IN p_dept VARCHAR(20))\nBEGIN\n  UPDATE Employee SET dept = p_dept WHERE emp_id = p_id;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "A procedure can change data. UPDATE sets a new value in the rows that match the WHERE.",
+    "c": "UPDATE table_name SET column1 = p_value WHERE key_column = p_id;"
+   },
    "cases": [
     {
      "mut": "",
@@ -1780,6 +2040,10 @@ window.TESTPAD = {
    "hint": "p_amount * 2. A function gives back one value with RETURN.",
    "sol": "DELIMITER //\nCREATE FUNCTION double_amt(p_amount DECIMAL(8,2)) RETURNS DECIMAL(10,2)\nDETERMINISTIC\nBEGIN\n  RETURN p_amount * 2;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "A function gives back exactly one value. RETURNS (with s) in the first line says the type, RETURN in the body gives the value. DETERMINISTIC means the same input always gives the same result. A function is used inside a SELECT, never with CALL.",
+    "c": "DELIMITER //\nCREATE FUNCTION function_name(p_x INT) RETURNS INT\nDETERMINISTIC\nBEGIN\n  RETURN p_x * 2;\nEND //\nDELIMITER ;\n\nSELECT function_name(5);"
+   },
    "cases": [
     {
      "mut": "",
@@ -1824,6 +2088,10 @@ window.TESTPAD = {
    "hint": "p_amount >= 1000, and 'No'.",
    "sol": "DELIMITER //\nCREATE FUNCTION is_big(p_amount DECIMAL(8,2)) RETURNS VARCHAR(3)\nDETERMINISTIC\nBEGIN\n  IF p_amount >= 1000 THEN\n    RETURN 'Yes';\n  END IF;\n  RETURN 'No';\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "A function can use IF. Every path through the function must end at a RETURN.",
+    "c": "IF condition THEN\n  RETURN 'value1';\nEND IF;\nRETURN 'value2';"
+   },
    "cases": [
     {
      "mut": "",
@@ -1868,6 +2136,10 @@ window.TESTPAD = {
    "hint": "Both gaps are v_count.",
    "sol": "DELIMITER //\nCREATE FUNCTION city_count(p_city VARCHAR(30)) RETURNS INT\nREADS SQL DATA\nBEGIN\n  DECLARE v_count INT;\n  SELECT COUNT(*) INTO v_count FROM Customer WHERE city = p_city;\n  RETURN v_count;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "A function that reads a table is declared READS SQL DATA. Inside, store the query result in a variable with SELECT ... INTO, then RETURN the variable.",
+    "c": "CREATE FUNCTION function_name(p_x VARCHAR(30)) RETURNS INT\nREADS SQL DATA\nBEGIN\n  DECLARE v INT;\n  SELECT COUNT(*) INTO v FROM table_name WHERE column1 = p_x;\n  RETURN v;\nEND //"
+   },
    "cases": [
     {
      "mut": "",
@@ -2044,6 +2316,10 @@ window.TESTPAD = {
    "hint": "CONTINUE: after the handler runs, the procedure carries on with the next statement.",
    "sol": "DELIMITER //\nCREATE PROCEDURE dup_demo()\nBEGIN\n  DECLARE CONTINUE HANDLER FOR 1062\n    SELECT 'Duplicate' AS message;\n\n  INSERT INTO Account VALUES (102, 'Copy', 10.00);\n  SELECT 'End' AS message;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "A handler says what to do when an error happens. CONTINUE means: run the handler statement, then carry on with the next line. Error 1062 is \"duplicate key\". The handler is declared after the variables and before the other statements.",
+    "c": "DECLARE CONTINUE HANDLER FOR 1062\n  SELECT 'message text' AS message;"
+   },
    "cases": [
     {
      "mut": "",
@@ -2088,6 +2364,10 @@ window.TESTPAD = {
    "hint": "EXIT and SQLEXCEPTION. EXIT leaves the procedure after the handler runs.",
    "sol": "DELIMITER //\nCREATE PROCEDURE safe_delete()\nBEGIN\n  DECLARE EXIT HANDLER FOR SQLEXCEPTION\n    SELECT 'Cannot delete' AS message;\n\n  DELETE FROM Account WHERE account_id = 101;\n  SELECT 'Deleted' AS message;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "An EXIT handler runs its statement and then leaves the procedure, so the lines after the failed statement are skipped. SQLEXCEPTION stands for any error.",
+    "c": "DECLARE EXIT HANDLER FOR SQLEXCEPTION\n  SELECT 'message text' AS message;"
+   },
    "cases": [
     {
      "mut": "",
@@ -2176,6 +2456,10 @@ window.TESTPAD = {
    "hint": "FETCH cur INTO v_id; and v_count + 1.",
    "sol": "DELIMITER //\nCREATE PROCEDURE count_accounts()\nBEGIN\n  DECLARE done INT DEFAULT 0;\n  DECLARE v_id INT;\n  DECLARE v_count INT DEFAULT 0;\n  DECLARE cur CURSOR FOR SELECT account_id FROM Account;\n  DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = 1;\n\n  OPEN cur;\n  read_loop: LOOP\n    FETCH cur INTO v_id;\n    IF done = 1 THEN\n      LEAVE read_loop;\n    END IF;\n    SET v_count = v_count + 1;\n  END LOOP;\n  CLOSE cur;\n\n  SELECT v_count AS total;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "A cursor reads the rows of a query one at a time. Four steps: DECLARE it, OPEN it, FETCH rows in a loop, CLOSE it. A NOT FOUND handler sets a flag when the rows run out. Order of declarations: variables, then the cursor, then the handler.",
+    "c": "DECLARE done INT DEFAULT 0;\nDECLARE v_x INT;\nDECLARE cur CURSOR FOR SELECT column1 FROM table_name;\nDECLARE CONTINUE HANDLER FOR NOT FOUND SET done = 1;\n\nOPEN cur;\nread_loop: LOOP\n  FETCH cur INTO v_x;\n  IF done = 1 THEN LEAVE read_loop; END IF;\n  -- use v_x here\nEND LOOP;\nCLOSE cur;"
+   },
    "cases": [
     {
      "mut": "",
@@ -2220,6 +2504,10 @@ window.TESTPAD = {
    "hint": "balance < 5000, and SET v_total = v_total + v_balance;",
    "sol": "DELIMITER //\nCREATE PROCEDURE low_total()\nBEGIN\n  DECLARE done INT DEFAULT 0;\n  DECLARE v_balance DECIMAL(10,2);\n  DECLARE v_total DECIMAL(12,2) DEFAULT 0;\n  DECLARE cur CURSOR FOR SELECT balance FROM Account WHERE balance < 5000;\n  DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = 1;\n\n  OPEN cur;\n  read_loop: LOOP\n    FETCH cur INTO v_balance;\n    IF done = 1 THEN\n      LEAVE read_loop;\n    END IF;\n    SET v_total = v_total + v_balance;\n  END LOOP;\n  CLOSE cur;\n\n  SELECT v_total AS low_total;\nEND //\nDELIMITER ;",
    "type": "object",
+   "learn": {
+    "t": "The query of a cursor can have a WHERE, so the loop only sees the rows you want.",
+    "c": "DECLARE cur CURSOR FOR SELECT column1 FROM table_name WHERE column1 < 5000;"
+   },
    "cases": [
     {
      "mut": "",
@@ -2308,6 +2596,10 @@ window.TESTPAD = {
    "hint": "NEW.marks is the value about to be stored.",
    "sol": "DELIMITER //\nCREATE TRIGGER no_negative\nBEFORE INSERT ON Result\nFOR EACH ROW\nBEGIN\n  IF NEW.marks < 0 THEN\n    SET NEW.marks = 0;\n  END IF;\nEND //\nDELIMITER ;",
    "type": "each",
+   "learn": {
+    "t": "A trigger runs by itself when a table is changed. BEFORE INSERT runs just before a new row is stored. NEW.column is the value about to be stored, and in a BEFORE trigger you can change it with SET.",
+    "c": "DELIMITER //\nCREATE TRIGGER trigger_name\nBEFORE INSERT ON table_name\nFOR EACH ROW\nBEGIN\n  IF NEW.column1 < 0 THEN\n    SET NEW.column1 = 0;\n  END IF;\nEND //\nDELIMITER ;"
+   },
    "cases": [
     {
      "mut": "",
@@ -2352,6 +2644,10 @@ window.TESTPAD = {
    "hint": "UPPER(NEW.holder_name)",
    "sol": "DELIMITER //\nCREATE TRIGGER upper_name\nBEFORE INSERT ON Account\nFOR EACH ROW\nBEGIN\n  SET NEW.holder_name = UPPER(NEW.holder_name);\nEND //\nDELIMITER ;",
    "type": "each",
+   "learn": {
+    "t": "SET NEW.column = ... can use a function of the incoming value. UPPER turns text into capital letters.",
+    "c": "SET NEW.column1 = UPPER(NEW.column1);"
+   },
    "cases": [
     {
      "mut": "",
@@ -2396,6 +2692,10 @@ window.TESTPAD = {
    "hint": "AFTER INSERT ON Account FOR EACH ROW; inside, IF NEW.balance < 5000 THEN INSERT INTO Low_Balance_Log VALUES (NEW.account_id, NEW.holder_name); END IF;",
    "sol": "DELIMITER //\nCREATE TRIGGER log_low\nAFTER INSERT ON Account\nFOR EACH ROW\nBEGIN\n  IF NEW.balance < 5000 THEN\n    INSERT INTO Low_Balance_Log VALUES (NEW.account_id, NEW.holder_name);\n  END IF;\nEND //\nDELIMITER ;",
    "type": "each",
+   "learn": {
+    "t": "An AFTER INSERT trigger runs once the new row is stored. It is used to write a note in another table. NEW.column still holds the values of the new row.",
+    "c": "CREATE TRIGGER trigger_name\nAFTER INSERT ON table_name\nFOR EACH ROW\nBEGIN\n  INSERT INTO log_table VALUES (NEW.column1, NEW.column2);\nEND //"
+   },
    "cases": [
     {
      "mut": "",
@@ -2440,6 +2740,10 @@ window.TESTPAD = {
    "hint": "BEFORE UPDATE ON Account FOR EACH ROW; IF NEW.balance < 0 THEN SET NEW.balance = 0; END IF;",
    "sol": "DELIMITER //\nCREATE TRIGGER no_minus\nBEFORE UPDATE ON Account\nFOR EACH ROW\nBEGIN\n  IF NEW.balance < 0 THEN\n    SET NEW.balance = 0;\n  END IF;\nEND //\nDELIMITER ;",
    "type": "each",
+   "learn": {
+    "t": "An UPDATE trigger has both versions of the row: OLD.column is the value before the change, NEW.column the value after it.",
+    "c": "CREATE TRIGGER trigger_name\nBEFORE UPDATE ON table_name\nFOR EACH ROW\nBEGIN\n  IF NEW.column1 < 0 THEN\n    SET NEW.column1 = 0;\n  END IF;\nEND //"
+   },
    "cases": [
     {
      "mut": "",
@@ -2484,6 +2788,10 @@ window.TESTPAD = {
    "hint": "Add 500 to account 103, then COMMIT.",
    "sol": "START TRANSACTION;\n\nUPDATE Account SET balance = balance - 500 WHERE account_id = 101;\nUPDATE Account SET balance = balance + 500 WHERE account_id = 103;\n\nCOMMIT;",
    "type": "each",
+   "learn": {
+    "t": "A transaction groups statements so that all of them happen or none. START TRANSACTION begins it and COMMIT makes the changes permanent.",
+    "c": "START TRANSACTION;\n\nUPDATE ...;\nUPDATE ...;\n\nCOMMIT;"
+   },
    "cases": [
     {
      "mut": "",
@@ -2528,6 +2836,10 @@ window.TESTPAD = {
    "hint": "ROLLBACK undoes everything since START TRANSACTION.",
    "sol": "START TRANSACTION;\n\nDELETE FROM Txn;\n\nROLLBACK;",
    "type": "each",
+   "learn": {
+    "t": "ROLLBACK undoes everything done since START TRANSACTION.",
+    "c": "START TRANSACTION;\n\nDELETE ...;\n\nROLLBACK;"
+   },
    "cases": [
     {
      "mut": "",
@@ -2572,6 +2884,10 @@ window.TESTPAD = {
    "hint": "START TRANSACTION; UPDATE ...; SAVEPOINT sp1; UPDATE ...; ROLLBACK TO sp1; COMMIT;",
    "sol": "START TRANSACTION;\n\nUPDATE Account SET balance = balance + 1000 WHERE account_id = 101;\nSAVEPOINT sp1;\n\nUPDATE Account SET balance = balance + 1000 WHERE account_id = 103;\nROLLBACK TO sp1;\n\nCOMMIT;",
    "type": "each",
+   "learn": {
+    "t": "SAVEPOINT marks a point inside a transaction. ROLLBACK TO that name undoes only what came after it, and the transaction stays open.",
+    "c": "START TRANSACTION;\nUPDATE ...;\nSAVEPOINT point_name;\nUPDATE ...;\nROLLBACK TO point_name;\nCOMMIT;"
+   },
    "cases": [
     {
      "mut": "",
