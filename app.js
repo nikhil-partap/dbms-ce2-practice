@@ -616,6 +616,7 @@
         if (sp.seg[1] !== undefined) mine = tidy(sp.seg[1]);
         var pass = res.filter(function (x) { return x === true; }).length;
         if (submit) record(pass === N);
+        else if (SYNC && USER) rpc('progress_run', { p_pin: getPin(), p_user: USER, p_qid: 'tp-' + q.n, p_ok: !!res[0] }).catch(function () {});   // backend-only count of Runs
         fresh = true; drawGrid(); drawDetail(mine, err && errCase <= 1 ? err : null); drawNext();
         if (!submit) say(res[0] ? 'Test case 1 passed. Submit to check the hidden test cases.' : err ? 'MySQL reported an error.' : 'Test case 1 failed: your output does not match the expected output.', res[0] ? 'good' : 'bad');
         else say((pass === N ? 'All ' + plural(N, 'test case') + ' passed.' + (q.tp ? ' Marks: 3 out of 3.' : ' Step done.') : pass + ' of ' + N + ' test cases passed.' + (q.tp ? ' Marks: 0 out of 3.' : ' Use the hint, or look at the solution and try again.')) +

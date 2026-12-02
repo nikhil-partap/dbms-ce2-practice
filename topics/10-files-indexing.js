@@ -73,7 +73,7 @@ TOPICS.push({
     { l: 2, q: "A file of 3,750 blocks is searched by a linear search for one record with a unique key. About how many blocks are read on average?",
       o: ["1,875", "3,750", "12", "1"],
       w: ["The record is equally likely to be anywhere, so on average the search stops halfway.", "Average = 3,750 ÷ 2 = 1,875 block accesses. The worst case is all 3,750."] },
-    { l: 2, q: "An index on the same file has 3 levels. How many block accesses are needed to fetch one record through the index?",
+    { l: 2, q: "A data file has 3,750 blocks, and an index on it has 3 levels. How many block accesses are needed to fetch one record through the index?",
       o: ["4", "3", "3,750", "1,875"],
       w: ["One block is read at each index level: 3 accesses.", "Then one more access reads the data block that holds the record.", "Total = 3 + 1 = 4, compared with up to 3,750 without the index."],
       tip: "Cost with an index = index levels + 1." },
