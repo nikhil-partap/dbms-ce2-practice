@@ -271,6 +271,7 @@ pre.wrap { white-space: pre-wrap; }
 .tcd > p { font-size: 14px; margin-bottom: 8px; }
 .cmp { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
 .cmp > div { min-width: 0; }
+.tc-in { font-size: 14px; margin: 6px 0 0; }
 .cap { font: 600 13px/1 var(--sans); color: var(--faded); margin-bottom: 6px; }
 
 /* Exam notice overlay */
