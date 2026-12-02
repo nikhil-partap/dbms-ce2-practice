@@ -40,58 +40,14 @@ begin
   return jsonb_build_object('status', 'ok', 'users', (select coalesce(jsonb_object_agg(username, data), '{}'::jsonb) from public.dbms_progress));
 end $$;
 
--- Backend-only activity log: one row each time an answer is saved (who, which question, right or wrong, when).
--- The site shows none of this. Read it in the SQL editor, or with progress_log (needs the PIN).
-create table if not exists public.dbms_log (
-  id bigint generated always as identity primary key,
-  at timestamptz not null default now(),
-  username text not null, qid text not null, ok boolean, n int
-);
-alter table public.dbms_log enable row level security;
-revoke all on public.dbms_log from anon, authenticated;
-
 create or replace function public.progress_put(p_pin text, p_user text, p_data jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare old jsonb; mq jsonb; md jsonb; merged jsonb;
 begin
   if public.gate_check(p_pin) <> 'ok' then return jsonb_build_object('status', 'wrong'); end if;
   if pg_column_size(p_data) > 500000 then return jsonb_build_object('status', 'big'); end if;
-  select data into old from public.dbms_progress where username = p_user for update;
-  if not found then return jsonb_build_object('status', 'ok'); end if;
-  -- merge, never overwrite: per question keep the copy with more attempts (a solved one wins a tie), per day keep the larger count.
-  -- So a browser tab holding an older copy cannot erase newer progress. (It also means a profile can only be reset in SQL.)
-  select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) into mq from (
-    select coalesce(n.key, o.key) as k,
-      case when o.value is null then n.value when n.value is null then o.value
-           when coalesce((n.value->>'n')::int, 0) > coalesce((o.value->>'n')::int, 0) then n.value
-           when coalesce((n.value->>'n')::int, 0) < coalesce((o.value->>'n')::int, 0) then o.value
-           when coalesce((n.value->>'ok')::boolean, false) then n.value else o.value end as v
-    from jsonb_each(coalesce(old->'q', '{}'::jsonb)) o
-    full join jsonb_each(coalesce(p_data->'q', '{}'::jsonb)) n on n.key = o.key) s;
-  select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) into md from (
-    select coalesce(n.key, o.key) as k, greatest(coalesce((n.value#>>'{}')::int, 0), coalesce((o.value#>>'{}')::int, 0)) as v
-    from jsonb_each(coalesce(old->'days', '{}'::jsonb)) o
-    full join jsonb_each(coalesce(p_data->'days', '{}'::jsonb)) n on n.key = o.key) s;
-  merged := jsonb_build_object('q', mq, 'days', md);
-  insert into public.dbms_log (username, qid, ok, n)
-    select p_user, e.key, (e.value->>'ok')::boolean, (e.value->>'n')::int
-    from jsonb_each(mq) e
-    where (old->'q'->e.key) is distinct from e.value;
-  update public.dbms_progress set data = merged, updated_at = now() where username = p_user;
+  update public.dbms_progress set data = p_data, updated_at = now() where username = p_user;
   return jsonb_build_object('status', 'ok');
 end $$;
-
--- The newest log rows, newest first.
-create or replace function public.progress_log(p_pin text, p_limit int default 50) returns jsonb
-language plpgsql security definer set search_path = public as $$
-begin
-  if public.gate_check(p_pin) <> 'ok' then return jsonb_build_object('status', 'wrong'); end if;
-  return jsonb_build_object('status', 'ok', 'rows', (select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb)
-    from (select at, username, qid, ok, n from public.dbms_log order by id desc limit least(greatest(p_limit, 1), 500)) t));
-end $$;
-
-revoke all on function public.progress_put(text, text, jsonb), public.progress_log(text, int) from public, anon, authenticated;
-grant execute on function public.progress_put(text, text, jsonb), public.progress_log(text, int) to anon;
 
 revoke all on function public.gate_check(text), public.progress_open(text), public.progress_put(text, text, jsonb) from public, anon, authenticated;
 grant execute on function public.progress_open(text), public.progress_put(text, text, jsonb) to anon;
