@@ -578,10 +578,9 @@
       detail.innerHTML = '';
       detail.appendChild(h('div', { class: 'tcd' },
         h('h3', {}, 'Test case 1'),
+        h('p', { class: 'faded' }, q.type === 'query' ? 'Your query runs on the tables shown in the question.' : 'After your code, these statements run on the tables shown in the question:'),
+        q.type === 'query' ? null : sqlPre(c.check),
         h('div', { class: 'cmp' },
-          h('div', {}, h('div', { class: 'cap' }, 'Input'),
-            q.type === 'query' ? h('p', { class: 'faded tc-in' }, 'The tables shown in the question, nothing else. Your query runs on them.')
-              : h('div', {}, sqlPre(c.check), h('p', { class: 'faded tc-in' }, 'Runs after your code, on the tables shown in the question.'))),
           h('div', {}, h('div', { class: 'cap' }, 'Expected output'), outPre(c.expected)),
           err ? h('div', {}, h('div', { class: 'cap' }, 'Your output'), h('pre', { class: 'out bad wrap' }, err))
             : mine != null ? h('div', {}, h('div', { class: 'cap' }, 'Your output'), outPre(mine, c.expected)) : null)));
