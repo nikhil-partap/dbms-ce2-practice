@@ -190,9 +190,35 @@
       nums.textContent = s;
     }
     function changed() { paint(); if (o.oninput) o.oninput(ta.value); }
-    ta.addEventListener('input', changed);
+    // Our own undo/redo: the browser's undo merges a whole burst of typing into one step and is broken by Tab and Reset.
+    // One step per word, per line, or per pause of more than a second; Reset and Tab are steps of their own.
+    var hist = [{ v: ta.value, s: 0, e: 0 }], at = 0, lastT = 0, lastKind = '';
+    function snap(kind) {
+      var cur = { v: ta.value, s: ta.selectionStart, e: ta.selectionEnd }, now = Date.now();
+      if (cur.v === hist[at].v) return;
+      hist.length = at + 1;
+      if (kind && kind === lastKind && now - lastT < 1000 && at > 0) hist[at] = cur;   // same word still being typed or deleted
+      else { hist.push(cur); at++; if (hist.length > 500) { hist.shift(); at--; } }
+      lastT = now; lastKind = kind;
+    }
+    function go(d) {
+      if (at + d < 0 || at + d >= hist.length) return;
+      at += d; lastKind = '';
+      var x = hist[at]; ta.value = x.v; ta.setSelectionRange(x.s, x.e); changed();
+    }
+    ta.addEventListener('input', function (e) {
+      var t = e.inputType || '', ch = e.data;
+      // typing a letter continues the step; a space, newline, paste, cut or Reset starts a new one
+      snap(t === 'insertText' && ch && !/\s/.test(ch) ? 'type' : /^delete(Content|Word)/.test(t) ? 'del' : '');
+      changed();
+    });
     ta.addEventListener('scroll', function () { hl.scrollTop = ta.scrollTop; hl.scrollLeft = ta.scrollLeft; nums.scrollTop = ta.scrollTop; });
-    ta.addEventListener('keydown', function (e) { if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); changed(); } });
+    ta.addEventListener('keydown', function (e) {
+      var k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+      if (mod && !e.altKey && k === 'z') { e.preventDefault(); go(e.shiftKey ? 1 : -1); return; }
+      if (mod && !e.altKey && k === 'y') { e.preventDefault(); go(1); return; }
+      if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); snap(''); changed(); }
+    });
     paint();
     box.ta = ta;
     return box;
