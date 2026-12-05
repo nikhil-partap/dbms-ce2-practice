@@ -309,6 +309,27 @@
     if (!list.length && again) list = shuffle(pool).slice(0, n);
     return list.sort(function (a, b) { return a.l - b.l; });
   }
+  // Mock paper like ST2: 10 random MCQs from the whole syllabus, then 5 exam-level SQL questions, one per area.
+  var MOCK = 'Mock paper, Section A';
+  var MOCK_SQL = [['View', ['V7', 35, 36, 37, 38, 39]], ['Procedure', ['B6', 14, 'F8', 27, 'P6', 'P7', 25, 26, 28, 29]],
+    ['Function', ['N5', 'N6', 30, 31, 32, 33, 34]], ['Handler or cursor', ['E3', 'C3', 20, 21, 22, 23, 24]], ['Trigger or transaction', ['T3', 'T4', 'X3']]];
+  var mockPicks = null;
+  function mockA() { mockPicks = null; quiz(shuffle(ALL).slice(0, 10), MOCK, null); }
+  function mockB() {
+    atHome = false; goBack = home; onKey = null;
+    if (!mockPicks) mockPicks = MOCK_SQL.map(function (a) { return [a[0], shuffle(a[1].slice())[0]]; });
+    var list = h('div', { class: 'who-list' });
+    mockPicks.forEach(function (p, k) {
+      var i = TP.questions.findIndex(function (q) { return String(q.n) === String(p[1]); });
+      if (i < 0) return;
+      list.appendChild(h('button', { class: 'who', onclick: function () { tpQuestion(i); goBack = mockB; } },
+        h('span', { class: 'who-n' }, 'Q' + (k + 1) + '. ' + p[0] + ' (step ' + (i + 1) + ')'), h('span', { class: 'faded' }, tpSolved(TP.questions[i]) ? 'solved' : '3 marks')));
+    });
+    show(top('w-narrow', homeBtn()), h('main', { class: 'sheet narrow' }, paperHead(),
+      h('h2', { class: 'sub-h' }, 'Section B: 5 SQL queries, 3 marks each'),
+      h('p', { class: 'lead' }, 'Write each answer in full without the hint or the solution, then Submit. All test cases passing = 3 marks. Escape brings you back to this list.'),
+      list, h('div', { class: 'acts' }, h('button', { class: 'btn', onclick: function () { mockPicks = null; mockB(); } }, 'Pick 5 other queries'))));
+  }
   function startTopic(t) { quiz(pick(t.questions, ROUND, true), t.title, function () { return pick(t.questions, ROUND); }); }
 
   // ---- Screens ----
@@ -343,6 +364,7 @@
         : 'Every question in this list is solved. Rounds from here repeat them until new topics are added.'),
       h('div', { class: 'acts' },
         h('button', { class: 'btn primary', id: 'go', onclick: function () { startTopic(next); } }, todo ? 'Start next round' : 'Repeat a round'),
+        h('button', { class: 'btn', onclick: mockA }, 'Mock paper (10 + 5)'),
         wrong.length ? h('button', { class: 'btn', onclick: function () { quiz(shuffle(wrong).slice(0, ROUND), 'Mistakes', function () { return shuffle(wrongList()).slice(0, ROUND); }); } }, 'Fix ' + plural(wrong.length, 'mistake')) : null),
       h('div', { class: 'today' }, h('span', {}, 'Today: ' + tc + ' of ' + GOAL + ' questions'), bar(tc / GOAL * 100, tc >= GOAL ? 'full' : ''),
         h('span', { class: 'faded' }, days > 1 ? days + '-day streak' : days === 1 ? 'First day of a streak' : 'No streak yet')));
@@ -490,7 +512,7 @@
         h('main', { class: 'sheet narrow' },
           h('div', { class: 'res-h' }, h('div', {}, h('div', { class: 'faded' }, label), h('h1', {}, title)), marks(right + '/' + n, 'big')),
           h('p', { class: 'lead' }, msg + (more && !nextList.length ? ' Nothing unsolved is left here, so go Home for the next topic.' : '')),
-          h('div', { class: 'acts' }, nb, h('button', { class: 'btn', onclick: home }, 'Home')),
+          h('div', { class: 'acts' }, label === MOCK ? h('button', { class: 'btn primary', onclick: mockB }, 'Section B: 5 SQL queries') : nb, h('button', { class: 'btn', onclick: home }, 'Home')),
           h('div', { class: 'today' }, h('span', {}, 'Today: ' + tc + ' of ' + GOAL + ' questions'), bar(tc / GOAL * 100, tc >= GOAL ? 'full' : ''), tc >= GOAL ? h('span', { class: 'faded' }, 'Daily goal done') : null),
           missed.length ? h('h2', { class: 'miss-h' }, 'What you missed') : null,
           frag(missed.map(function (q) {
@@ -555,7 +577,7 @@
     TP.questions.forEach(function (q, i) {
       if (q.stage !== last) { last = q.stage; wrap.appendChild(h('h3', { class: 'grp' }, q.stage)); }
       var s = tpState(q);
-      wrap.appendChild(h('button', { class: 'tq has-mg', onclick: function () { tpQuestion(i); } },
+      wrap.appendChild(h('button', { class: 'tq has-mg', onclick: function () { tpQuestion(i); goBack = mockB; } },
         h('span', { class: 'mg num' }, i + 1),
         h('span', { class: 'tq-t' }, h('b', {}, tpName(q) + '. '), q.q),
         h('span', { class: 'tq-s' }, s && s.ok ? (q.tp ? marks('3/3') : tick()) : s ? h('span', { class: 'faded' }, 'tried') : i === next ? h('span', { class: 'faded' }, 'next') : null)));
